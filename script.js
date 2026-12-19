@@ -2190,3 +2190,24 @@ window.addEventListener('pagehide', () => {
         });
     } catch (_) {}
 });
+function openInfoModal() {
+    const aboutSrc = document.getElementById('aboutTextEl');
+    const phoneSrc = document.getElementById('contactPhoneEl');
+    const emailSrc = document.getElementById('contactEmailEl');
+    const socialSrc = document.querySelector('.social-links');
+
+    const modalAbout = document.getElementById('modalAboutText');
+    const modalContact = document.getElementById('modalContactArea');
+
+    if (aboutSrc && modalAbout) {
+        modalAbout.textContent = aboutSrc.textContent;
+    }
+    if (modalContact) {
+        modalContact.innerHTML = '';
+        if (phoneSrc) modalContact.appendChild(phoneSrc.cloneNode(true));
+        if (emailSrc) modalContact.appendChild(emailSrc.cloneNode(true));
+        if (socialSrc) modalContact.appendChild(socialSrc.cloneNode(true));
+    }
+
+    document.getElementById('infoModal').style.display = 'block';
+}
