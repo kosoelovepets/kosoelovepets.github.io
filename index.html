@@ -47,6 +47,7 @@
         <nav>
             <ul class="main-menu">
                 <li><a href="javascript:void(0)" class="menu-link" onclick="goHome()" data-i18n="home">Home</a></li>
+                <li><a href="javascript:void(0)" class="menu-link" onclick="openInfoModal()" data-i18n="about_us">About Us</a></li>
                 <li class="has-sub"><a href="javascript:void(0)" class="menu-link" onclick="toggleSubMenu(event, this)"><span data-i18n="cats">Cats</span> <i class="fa fa-chevron-down" style="font-size:12px;"></i></a>
                     <ul class="sub-menu">
                         <li><a href="javascript:void(0)" onclick="filterProducts('Cats', 'Snack')" data-i18n="snack">Snack</a></li>
@@ -637,7 +638,20 @@
             <button type="button" onclick="saveContact()">Save Changes</button>
         </div>
     </div>
-
+    <!-- About Us & Contact Info Modal -->
+<div id="infoModal" class="modal" onclick="handleOutsideModalClick(event, 'infoModal')">
+    <div class="modal-content">
+        <div class="modal-top-bar end">
+            <button type="button" class="close-btn" onclick="closeModal('infoModal')" aria-label="Close">&times;</button>
+        </div>
+        <h2 data-i18n="about_us">About Us</h2>
+        <p id="modalAboutText" style="line-height: 1.6; color: #444;"></p>
+        <hr style="border: 0; border-top: 1px solid #eee; margin: 10px 0;">
+        <h3 data-i18n="contact_us">Contact Us</h3>
+        <div id="modalContactArea" style="display: flex; flex-direction: column; gap: 8px; font-weight: 600;"></div>
+    </div>
+</div>
+ 
     <script src="script.js"></script>
 </body>
 </html>
