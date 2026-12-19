@@ -294,3 +294,72 @@ input:focus, textarea:focus, select:focus { border-color: #ff9a9e; }
 
     .user-form-grid, .perm-checkbox-grid, .log-filters-bar { grid-template-columns: 1fr; }
 }
+/* ==========================================
+   V8.6 RESPONSIVE NAV PATCH (TABLET & MOBILE)
+   Fixes Home (left) & Turtle (right) clipping
+   without altering HTML, JS, or Desktop layout
+   ========================================== */
+@media (max-width: 1024px) {
+    html, body {
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+
+    nav {
+        width: 100%;
+        max-width: 100vw;
+        position: relative;
+    }
+
+    /* Keep Home pinned at x=0 and allow smooth horizontal swipe to Turtle */
+    .main-menu {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        justify-content: flex-start !important;
+        align-items: center;
+        width: 100%;
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+        -webkit-overflow-scrolling: touch;
+        padding: 0 12px !important;
+        scrollbar-width: none; /* Firefox */
+    }
+
+    .main-menu::-webkit-scrollbar {
+        display: none; /* Safari / Chrome */
+    }
+
+    .main-menu > li {
+        flex: 0 0 auto !important;
+        white-space: nowrap !important;
+        padding: 10px 14px !important;
+    }
+
+    /* Prevent sub-menus from being clipped inside the scrolling nav bar */
+    .main-menu > li.open .sub-menu {
+        position: fixed;
+        top: auto;
+        left: 12px;
+        right: 12px;
+        min-width: unset;
+        border-radius: 10px;
+        z-index: 300;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    }
+
+    /* Visual highlight for active / opened category tab */
+    .main-menu > li.open > a,
+    .main-menu > li > a.active {
+        color: #ff4757;
+        font-weight: 800;
+    }
+}
+
+@media (max-width: 768px) {
+    .main-menu > li {
+        padding: 8px 12px !important;
+    }
+    .main-menu > li > a {
+        font-size: 15px !important;
+    }
+}
