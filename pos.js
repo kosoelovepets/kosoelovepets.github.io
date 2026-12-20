@@ -28,6 +28,9 @@ let expiryWarnDays1 = 30;
 let expiryWarnDays2 = 60;
 let pendingSaleIdemKey = null;
 let pendingRestockIdemKey = null;
+let currentShift = null;
+let currentShiftSummary = null;
+let shiftsHistory = [];
 
 function makeIdempotencyKey(prefix) {
     if (window.crypto && typeof window.crypto.randomUUID === 'function') {
@@ -129,7 +132,29 @@ const posTranslations = {
         btn_stock_in: "Stock-In / Adjust",
         btn_print: "Print",
         btn_void: "Void",
-        btn_view_receipt: "View Receipt →"
+        btn_view_receipt: "View Receipt →",
+        tab_shifts: "Shifts & Drawer",
+        shift_open_heading: "Open Register Shift",
+        shift_open_sub: "Enter your starting cash float before taking in-store payments.",
+        lbl_opening_cash: "Opening Float Cash (MMK)",
+        lbl_shift_open_note: "Opening Note (Optional)",
+        btn_open_shift: "Open Shift",
+        btn_print_z: "Print Z-Report",
+        kpi_opening: "Opening Float",
+        kpi_cash_sales: "Cash Sales",
+        kpi_noncash_sales: "KBZ / Wave / Bank",
+        kpi_expected_cash: "Expected Drawer Cash",
+        shift_drawer_heading: "Cash Drawer Movement",
+        lbl_move_type: "Movement Type",
+        lbl_amount_mmk: "Amount (MMK)",
+        lbl_reason_required: "Reason (Required)",
+        btn_record_drawer: "Record Drawer Movement",
+        shift_close_heading: "Close Shift & Reconcile",
+        lbl_counted_cash: "Actual Counted Cash in Drawer (MMK)",
+        lbl_close_note: "Closing Note (Optional)",
+        btn_close_shift: "Close Shift & Save Count",
+        shift_moves_heading: "Current Shift Drawer Movements",
+        shift_history_heading: "Recent Shift History"
     },
     mm: {
         pos_title: "ကိုစိုး Love Pets POS စနစ်",
@@ -214,7 +239,29 @@ const posTranslations = {
         btn_stock_in: "အဝင်ထည့် / ပြင်ရန်",
         btn_print: "Print ထုတ်ရန်",
         btn_void: "ပယ်ဖျက်ရန်",
-        btn_view_receipt: "ဘောက်ချာကြည့်ရန် →"
+        btn_view_receipt: "ဘောက်ချာကြည့်ရန် →",
+        tab_shifts: "Shift နှင့် ငွေအံဆွဲ",
+        shift_open_heading: "Shift အသစ်ဖွင့်ရန်",
+        shift_open_sub: "ဆိုင်ရောင်းချမှုမစမီ အစပျိုးငွေ (Opening Float) ထည့်သွင်းပါ။",
+        lbl_opening_cash: "အစပျိုးငွေ / Float (MMK)",
+        lbl_shift_open_note: "မှတ်ချက် (မထည့်လည်းရသည်)",
+        btn_open_shift: "Shift ဖွင့်မည်",
+        btn_print_z: "Z-Report ထုတ်ရန်",
+        kpi_opening: "အစပျိုးငွေ",
+        kpi_cash_sales: "ငွေသားအရောင်း",
+        kpi_noncash_sales: "KBZ / Wave / ဘဏ်လွှဲ",
+        kpi_expected_cash: "ရှိသင့်သောငွေသား",
+        shift_drawer_heading: "ငွေအံဆွဲ အဝင်/အထွက်",
+        lbl_move_type: "အမျိုးအစား",
+        lbl_amount_mmk: "ပမာဏ (MMK)",
+        lbl_reason_required: "အကြောင်းအရင်း (ထည့်ရမည်)",
+        btn_record_drawer: "မှတ်တမ်းတင်မည်",
+        shift_close_heading: "Shift ပိတ်ပြီး ငွေစာရင်းတိုက်ရန်",
+        lbl_counted_cash: "အံဆွဲထဲရှိ အမှန်တကယ်ရေတွက်ငွေ (MMK)",
+        lbl_close_note: "ပိတ်သိမ်းမှတ်ချက် (မထည့်လည်းရသည်)",
+        btn_close_shift: "Shift ပိတ်ပြီး သိမ်းမည်",
+        shift_moves_heading: "လက်ရှိ Shift ငွေအဝင်/အထွက်",
+        shift_history_heading: "ယခင် Shift မှတ်တမ်းများ"
     }
 };
 
@@ -363,7 +410,7 @@ async function posLogout() {
 }
 
 async function activatePosWorkspace() {
-    if (!hasPosPerm('pos.sell') && !hasPosPerm('pos.restock')) {
+    if (!hasPosPerm('pos.sell') && !hasPosPerm('pos.restock') && !hasPosPerm('pos.shift')) {
         if (staffToken) {
             try { await supabaseClient.rpc('rpc_staff_logout', { p_user_agent: navigator.userAgent }); } catch (_) {}
         }
@@ -390,25 +437,35 @@ async function activatePosWorkspace() {
     document.getElementById('navRegisterBtn').classList.toggle('hidden', !hasPosPerm('pos.sell'));
     document.getElementById('navRestockBtn').classList.toggle('hidden', !hasPosPerm('pos.restock'));
     document.getElementById('navHistoryBtn').classList.toggle('hidden', !hasPosPerm('pos.history'));
+    const navShiftsBtn = document.getElementById('navShiftsBtn');
+    if (navShiftsBtn) navShiftsBtn.classList.toggle('hidden', !hasPosPerm('pos.shift') && !hasPosPerm('pos.sell') && !hasPosPerm('pos.history'));
+    const shiftChip = document.getElementById('posShiftChip');
+    if (shiftChip) shiftChip.classList.remove('hidden');
 
     await refreshPosData();
     subscribeRealtimeStock();
     resetPosInactivityTimer();
 
+    await loadActiveShift();
     if (hasPosPerm('pos.sell')) {
         switchPosTab('register');
-    } else {
+    } else if (hasPosPerm('pos.restock')) {
         switchPosTab('restock');
+    } else {
+        switchPosTab('shifts');
     }
 }
 
 function switchPosTab(tab) {
-    ['navRegisterBtn', 'navRestockBtn', 'navHistoryBtn'].forEach(id => {
-        document.getElementById(id).classList.remove('active');
+    ['navRegisterBtn', 'navRestockBtn', 'navHistoryBtn', 'navShiftsBtn'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('active');
     });
     document.getElementById('posRegisterView').classList.add('hidden');
     document.getElementById('posRestockView').classList.add('hidden');
     document.getElementById('posHistoryView').classList.add('hidden');
+    const sv = document.getElementById('posShiftsView');
+    if (sv) sv.classList.add('hidden');
     const mrb = document.getElementById('mobileReceiptBar');
     if (mrb) mrb.classList.toggle('hidden', tab !== 'register');
 
@@ -425,6 +482,13 @@ function switchPosTab(tab) {
         document.getElementById('posHistoryView').classList.remove('hidden');
         fetchPosSalesHistory();
         fetchStockMovements();
+    } else if (tab === 'shifts') {
+        const btn = document.getElementById('navShiftsBtn');
+        if (btn) btn.classList.add('active');
+        const sv = document.getElementById('posShiftsView');
+        if (sv) sv.classList.remove('hidden');
+        loadActiveShift();
+        fetchShiftsHistory();
     }
 }
 
@@ -754,7 +818,7 @@ async function completePosSale() {
             p_customer_note: customerNote || null,
             p_discount: discount,
             p_cash_tendered: cashTendered,
-            p_shift_id: null,
+            p_shift_id: (currentShift && currentShift.id) ? currentShift.id : null,
             p_idempotency_key: pendingSaleIdemKey,
             p_user_agent: navigator.userAgent
         });
@@ -793,6 +857,7 @@ async function completePosSale() {
         clearPosCart();
         toggleMobileReceiptDrawer(false);
         await refreshPosData();
+        await loadActiveShift();
         printPosReceipt(receiptSnapshot);
     } finally {
         btn.disabled = false;
@@ -1283,3 +1348,331 @@ window.addEventListener('pagehide', (e) => {
         });
     } catch (_) {}
 });
+
+
+// ==========================================
+// 9. PHASE 2: REGISTER SHIFTS & CASH DRAWER
+// ==========================================
+function updateShiftChipUI() {
+    const chip = document.getElementById('posShiftChip');
+    if (!chip) return;
+    if (currentShift && currentShift.status === 'OPEN') {
+        chip.style.background = '#dcfce7';
+        chip.style.color = '#166534';
+        chip.innerHTML = `<i class="fa fa-circle" style="font-size:8px;vertical-align:middle;margin-right:4px;"></i> ${escapeHtml(currentShift.shift_no)}`;
+    } else {
+        chip.style.background = '#fef3c7';
+        chip.style.color = '#92400e';
+        chip.innerHTML = `<i class="fa fa-door-closed" style="margin-right:4px;"></i> No Shift`;
+    }
+}
+
+async function loadActiveShift() {
+    if (!supabaseClient || !currentUser) return;
+    const { data, error } = await supabaseClient.rpc('rpc_get_shift_summary', { p_shift_id: null });
+    if (error || !data || !data.success) {
+        console.warn('Shift summary error:', error ? error.message : (data && data.error));
+        return;
+    }
+
+    currentShift = data.shift || null;
+    currentShiftSummary = currentShift ? data : null;
+    updateShiftChipUI();
+
+    const openCard = document.getElementById('shiftOpenCard');
+    const activeWrap = document.getElementById('shiftActiveWrap');
+    if (!openCard || !activeWrap) return;
+
+    const canManageShift = hasPosPerm('pos.shift');
+    const openBtn = document.getElementById('openShiftBtn');
+    const addMoveBtn = document.getElementById('addDrawerMoveBtn');
+    const closeBtn = document.getElementById('closeShiftBtn');
+    if (openBtn) openBtn.disabled = !canManageShift;
+    if (addMoveBtn) addMoveBtn.disabled = !canManageShift;
+    if (closeBtn) closeBtn.disabled = !canManageShift;
+
+    if (!currentShift) {
+        openCard.classList.remove('hidden');
+        activeWrap.classList.add('hidden');
+        return;
+    }
+
+    openCard.classList.add('hidden');
+    activeWrap.classList.remove('hidden');
+
+    document.getElementById('activeShiftTitle').innerText = currentShift.shift_no;
+    document.getElementById('activeShiftMeta').innerText =
+        `Opened by ${currentShift.opened_by_name} (@${currentShift.opened_by_username}) at ${new Date(currentShift.opened_at).toLocaleString()}` +
+        (currentShift.open_note ? ` • Note: ${currentShift.open_note}` : '');
+
+    const fmt = (n) => `${Number(n || 0).toLocaleString()} MMK`;
+    document.getElementById('shiftKpiOpening').innerText = fmt(currentShift.opening_cash);
+    document.getElementById('shiftKpiCashSales').innerText = fmt(data.cash_sales);
+    document.getElementById('shiftKpiNonCashSales').innerText = fmt(data.noncash_sales);
+    document.getElementById('shiftKpiExpected').innerText = fmt(data.expected_cash);
+
+    document.getElementById('shiftMiniCashIn').innerText = fmt(data.cash_in);
+    document.getElementById('shiftMiniCashOut').innerText = fmt(data.cash_out);
+    document.getElementById('shiftMiniSafeDrop').innerText = fmt(data.safe_drop);
+    document.getElementById('shiftMiniSaleCount').innerText = data.completed_sale_count || 0;
+    document.getElementById('shiftMiniVoidCount').innerText = data.voided_count || 0;
+
+    document.getElementById('shiftCloseExpectedVal').innerText = fmt(data.expected_cash);
+    recalcShiftVariance();
+
+    const moves = Array.isArray(data.movements) ? data.movements : [];
+    const tbody = document.getElementById('shiftMovementsTableBody');
+    if (moves.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#64748b;">No drawer movements recorded yet.</td></tr>';
+    } else {
+        tbody.innerHTML = moves.map(m => {
+            const isIn = m.movement_type === 'CASH_IN';
+            const color = isIn ? '#16a34a' : (m.movement_type === 'SAFE_DROP' ? '#d97706' : '#dc2626');
+            const sign = isIn ? '+' : '-';
+            return `
+                <tr>
+                    <td><small>${new Date(m.created_at).toLocaleString()}</small></td>
+                    <td><strong style="color:${color};">${escapeHtml(m.movement_type)}</strong></td>
+                    <td><strong style="color:${color};">${sign}${Number(m.amount).toLocaleString()} MMK</strong></td>
+                    <td>${escapeHtml(m.reason)}</td>
+                    <td>${escapeHtml(m.actor_name)}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+}
+
+function recalcShiftVariance() {
+    const varEl = document.getElementById('shiftCloseVarianceVal');
+    if (!varEl || !currentShiftSummary) return;
+    const expected = Number(currentShiftSummary.expected_cash || 0);
+    const raw = document.getElementById('shiftCountedCashInput').value.trim();
+    if (raw === '') {
+        varEl.innerText = '—';
+        varEl.style.color = '#64748b';
+        return;
+    }
+    const counted = parseInt(raw, 10) || 0;
+    const diff = counted - expected;
+    const sign = diff > 0 ? '+' : '';
+    varEl.innerText = `${sign}${diff.toLocaleString()} MMK`;
+    varEl.style.color = diff === 0 ? '#16a34a' : (diff < 0 ? '#dc2626' : '#2563eb');
+}
+
+async function openPosShift() {
+    if (!hasPosPerm('pos.shift')) {
+        alert('Permission denied: pos.shift required.');
+        return;
+    }
+    const cash = parseInt(document.getElementById('shiftOpeningCashInput').value, 10);
+    const note = document.getElementById('shiftOpenNoteInput').value.trim();
+    if (isNaN(cash) || cash < 0) {
+        alert('Opening float cash must be 0 or greater.');
+        return;
+    }
+    const btn = document.getElementById('openShiftBtn');
+    btn.disabled = true;
+    try {
+        const { data, error } = await supabaseClient.rpc('rpc_open_shift', {
+            p_opening_cash: cash,
+            p_note: note || null,
+            p_user_agent: navigator.userAgent
+        });
+        if (error || !data || !data.success) {
+            alert('Could not open shift: ' + ((data && data.error) ? data.error : (error ? error.message : 'Error')));
+            return;
+        }
+        document.getElementById('shiftOpenNoteInput').value = '';
+        showPosToast(`Shift ${data.shift.shift_no} opened!`);
+        await loadActiveShift();
+        await fetchShiftsHistory();
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function submitDrawerMovement() {
+    if (!currentShift || !hasPosPerm('pos.shift')) return;
+    const type = document.getElementById('drawerMoveType').value;
+    const amount = parseInt(document.getElementById('drawerMoveAmount').value, 10);
+    const reason = document.getElementById('drawerMoveReason').value.trim();
+    if (isNaN(amount) || amount <= 0) {
+        alert('Amount must be greater than 0.');
+        return;
+    }
+    if (!reason) {
+        alert('Reason is required for cash drawer movements.');
+        return;
+    }
+    const btn = document.getElementById('addDrawerMoveBtn');
+    btn.disabled = true;
+    try {
+        const { data, error } = await supabaseClient.rpc('rpc_add_drawer_movement', {
+            p_shift_id: currentShift.id,
+            p_movement_type: type,
+            p_amount: amount,
+            p_reason: reason,
+            p_user_agent: navigator.userAgent
+        });
+        if (error || !data || !data.success) {
+            alert('Drawer movement failed: ' + ((data && data.error) ? data.error : (error ? error.message : 'Error')));
+            return;
+        }
+        document.getElementById('drawerMoveAmount').value = '';
+        document.getElementById('drawerMoveReason').value = '';
+        showPosToast(`${type} recorded: ${amount.toLocaleString()} MMK`);
+        await loadActiveShift();
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function closePosShift() {
+    if (!currentShift || !hasPosPerm('pos.shift')) return;
+    const raw = document.getElementById('shiftCountedCashInput').value.trim();
+    if (raw === '' || isNaN(parseInt(raw, 10)) || parseInt(raw, 10) < 0) {
+        alert('Please enter the actual counted cash amount (0 or greater).');
+        return;
+    }
+    const counted = parseInt(raw, 10);
+    const note = document.getElementById('shiftCloseNoteInput').value.trim();
+    if (!confirm(`Close shift ${currentShift.shift_no} with counted cash ${counted.toLocaleString()} MMK?`)) return;
+
+    const btn = document.getElementById('closeShiftBtn');
+    btn.disabled = true;
+    try {
+        const closedShiftId = currentShift.id;
+        const { data, error } = await supabaseClient.rpc('rpc_close_shift', {
+            p_shift_id: closedShiftId,
+            p_counted_cash: counted,
+            p_note: note || null,
+            p_user_agent: navigator.userAgent
+        });
+        if (error || !data || !data.success) {
+            alert('Could not close shift: ' + ((data && data.error) ? data.error : (error ? error.message : 'Error')));
+            return;
+        }
+        document.getElementById('shiftCountedCashInput').value = '';
+        document.getElementById('shiftCloseNoteInput').value = '';
+        showPosToast(`Shift ${data.shift_no} closed! Variance: ${Number(data.variance).toLocaleString()} MMK`);
+        await loadActiveShift();
+        await fetchShiftsHistory();
+        await printShiftZReportById(closedShiftId);
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function fetchShiftsHistory() {
+    const tbody = document.getElementById('shiftsHistoryTableBody');
+    if (!tbody || !supabaseClient) return;
+    const { data, error } = await supabaseClient.rpc('rpc_list_shifts', { p_limit: 50 });
+    if (error || !data || !data.success) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#dc2626;">Failed to load shifts.</td></tr>';
+        return;
+    }
+    shiftsHistory = data.shifts || [];
+    if (shiftsHistory.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#64748b;">No shifts recorded yet.</td></tr>';
+        return;
+    }
+    tbody.innerHTML = shiftsHistory.map(s => {
+        const isOpen = s.status === 'OPEN';
+        const vColor = s.variance === null || s.variance === undefined ? '#64748b' : (Number(s.variance) === 0 ? '#16a34a' : (Number(s.variance) < 0 ? '#dc2626' : '#2563eb'));
+        const vText = s.variance === null || s.variance === undefined ? '—' : `${Number(s.variance) > 0 ? '+' : ''}${Number(s.variance).toLocaleString()}`;
+        return `
+            <tr>
+                <td><code><strong>${escapeHtml(s.shift_no)}</strong></code></td>
+                <td><small>${new Date(s.opened_at).toLocaleString()}<br>${escapeHtml(s.opened_by_name)}</small></td>
+                <td><small>${s.closed_at ? `${new Date(s.closed_at).toLocaleString()}<br>${escapeHtml(s.closed_by_name || '')}` : '—'}</small></td>
+                <td>${Number(s.opening_cash || 0).toLocaleString()}</td>
+                <td>${s.expected_cash !== null && s.expected_cash !== undefined ? Number(s.expected_cash).toLocaleString() : '—'}</td>
+                <td>${s.counted_cash !== null && s.counted_cash !== undefined ? Number(s.counted_cash).toLocaleString() : '—'}</td>
+                <td><strong style="color:${vColor};">${vText}</strong></td>
+                <td><span class="stock-badge ${isOpen ? 'in' : 'out'}" style="${isOpen ? '' : 'background:#e2e8f0;color:#334155;'}">${escapeHtml(s.status)}</span></td>
+                <td><button type="button" class="btn-sm" onclick="printShiftZReportById('${escapeHtml(s.id)}')"><i class="fa fa-print"></i> Z-Report</button></td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function printActiveShiftZReport() {
+    if (currentShiftSummary) printShiftZReport(currentShiftSummary);
+}
+
+async function printShiftZReportById(shiftId) {
+    const { data, error } = await supabaseClient.rpc('rpc_get_shift_summary', { p_shift_id: shiftId });
+    if (error || !data || !data.success || !data.shift) {
+        alert('Could not load shift report.');
+        return;
+    }
+    printShiftZReport(data);
+}
+
+function printShiftZReport(sum) {
+    const s = sum.shift;
+    const win = window.open('', '_blank', 'width=440,height=760');
+    if (!win) {
+        alert('Please allow pop-ups in your browser to print the Z-Report.');
+        return;
+    }
+    const fmt = (n) => `${Number(n || 0).toLocaleString()} MMK`;
+    const isClosed = s.status === 'CLOSED';
+    const expected = isClosed ? s.expected_cash : sum.expected_cash;
+    const movesHtml = (sum.movements || []).map(m => `
+        <div style="display:flex;justify-content:space-between;font-size:12px;">
+            <span>${escapeHtml(m.movement_type)}: ${escapeHtml(m.reason)}</span>
+            <span>${m.movement_type === 'CASH_IN' ? '+' : '-'}${Number(m.amount).toLocaleString()}</span>
+        </div>
+    `).join('');
+
+    win.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <title>Z-Report ${escapeHtml(s.shift_no)}</title>
+            <style>
+                body { font-family: 'Pyidaungsu', 'Padauk', sans-serif; width: 300px; margin: 0 auto; padding: 14px; color: #111; font-size: 13px; line-height: 1.5; }
+                .center { text-align: center; }
+                .divider { border-top: 1px dashed #333; margin: 8px 0; }
+                .row { display: flex; justify-content: space-between; padding: 2px 0; }
+                .bold { font-weight: 800; }
+                @media print { body { width: 100%; padding: 0; } }
+            </style>
+        </head>
+        <body>
+            <div class="center">
+                <strong style="font-size:16px;">${escapeHtml(shopProfile.shop_name || 'Ko Soe Love Pets')}</strong><br>
+                <strong>SHIFT Z-REPORT</strong><br>
+                ${escapeHtml(s.shift_no)} (${escapeHtml(s.status)})
+            </div>
+            <div class="divider"></div>
+            <div>
+                Opened: ${new Date(s.opened_at).toLocaleString()}<br>
+                By: ${escapeHtml(s.opened_by_name)}<br>
+                ${s.closed_at ? `Closed: ${new Date(s.closed_at).toLocaleString()}<br>By: ${escapeHtml(s.closed_by_name || '')}` : ''}
+            </div>
+            <div class="divider"></div>
+            <div class="row"><span>Opening Float:</span><span>${fmt(s.opening_cash)}</span></div>
+            <div class="row"><span>Cash Sales (${sum.completed_sale_count || 0}):</span><span>${fmt(sum.cash_sales)}</span></div>
+            <div class="row"><span>Non-Cash Sales:</span><span>${fmt(sum.noncash_sales)}</span></div>
+            <div class="row"><span>Voided Sales:</span><span>${sum.voided_count || 0} (${fmt(sum.voided_cash)})</span></div>
+            <div class="divider"></div>
+            <div class="row"><span>Cash In:</span><span>+${fmt(sum.cash_in)}</span></div>
+            <div class="row"><span>Cash Out:</span><span>-${fmt(sum.cash_out)}</span></div>
+            <div class="row"><span>Safe Drop:</span><span>-${fmt(sum.safe_drop)}</span></div>
+            ${movesHtml ? `<div style="margin-top:4px;">${movesHtml}</div>` : ''}
+            <div class="divider"></div>
+            <div class="row bold"><span>Expected Cash:</span><span>${fmt(expected)}</span></div>
+            ${isClosed ? `
+                <div class="row bold"><span>Counted Cash:</span><span>${fmt(s.counted_cash)}</span></div>
+                <div class="row bold"><span>Variance:</span><span>${Number(s.variance) > 0 ? '+' : ''}${fmt(s.variance)}</span></div>
+            ` : ''}
+            ${s.close_note ? `<div class="divider"></div><div>Note: ${escapeHtml(s.close_note)}</div>` : ''}
+            <script>window.onload = function() { setTimeout(function(){ window.print(); }, 300); };<\/script>
+        </body>
+        </html>
+    `);
+    win.document.close();
+}
