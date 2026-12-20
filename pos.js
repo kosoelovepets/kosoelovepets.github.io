@@ -408,7 +408,7 @@ function switchPosTab(tab) {
 async function refreshPosData() {
     const [settingsRes, prodRes, stockRes] = await Promise.all([
         supabaseClient.from('store_settings').select('stock_low_threshold').eq('id', 1).single(),
-        supabaseClient.from('products').select('*').order('sku', { ascending: true }),
+        supabaseClient.from('products').select('id, created_at, type, category, name, price, exp, img, specs, is_available, updated_by, updated_at, sku, is_deleted, deleted_by, deleted_at').order('sku', { ascending: true }),
         supabaseClient.from('product_stock').select('*')
     ]);
 
