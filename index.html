@@ -13,6 +13,32 @@
     <!--Pyidaungsu Font Updated-->
     <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Noto+Sans+Myanmar:wght@400;500;700&family=Nunito:wght@400;600;700;800&family=Padauk:wght@400;700&display=swap" rel="stylesheet">
 </head>
+    <div class="perm-matrix-box" style="max-width:560px;">
+                <h3 style="font-size:18px;margin-bottom:10px;">Shop Profile, Receipt &amp; Alert Thresholds</h3>
+                <label>Shop Name (Printed on POS Receipts):</label>
+                <input type="text" id="settingShopName" value="Ko Soe Love Pets" style="margin-bottom:10px;">
+                <label>Shop Phone / Viber:</label>
+                <input type="text" id="settingShopPhone" placeholder="+95 9 262 597 117" style="margin-bottom:10px;">
+                <label>Shop Address (Printed on Receipts):</label>
+                <input type="text" id="settingShopAddress" placeholder="Optional street address" style="margin-bottom:10px;">
+                <label>Receipt Footer Message:</label>
+                <textarea id="settingReceiptFooter" rows="2" placeholder="Thank you for shopping with us!" style="margin-bottom:10px;"></textarea>
+                <label>Low Stock Threshold (Qty &le; this shows Low Stock):</label>
+                <input type="number" id="settingLowThreshold" min="1" max="500" value="5" style="margin-bottom:10px;">
+                <label>Auto-Sync Interval (Seconds):</label>
+                <input type="number" id="settingSyncInterval" min="15" max="3600" value="60" style="margin-bottom:10px;">
+                <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+                    <div style="flex:1; min-width:160px;">
+                        <label>Expiry Alert 1 (Days — Urgent):</label>
+                        <input type="number" id="settingExpiryDays1" min="1" max="365" value="30">
+                    </div>
+                    <div style="flex:1; min-width:160px;">
+                        <label>Expiry Alert 2 (Days — Warning):</label>
+                        <input type="number" id="settingExpiryDays2" min="2" max="730" value="60">
+                    </div>
+                </div>
+                <button type="button" class="add-staff-btn" onclick="saveStockSyncSettings()">Save Shop &amp; Stock Settings</button>
+            </div>
 <body>
     <!-- Top System Banner -->
     <div id="sysBanner" class="sys-banner hidden">
