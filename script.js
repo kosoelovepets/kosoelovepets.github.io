@@ -231,7 +231,7 @@ async function fetchSettings() {
         if (imgs && imgs.length > 0) bannerImages = imgs;
         renderBannerSlideshow();
     } else {
-        const { data, error } = await supabaseClient.from('store_settings').select('*').eq('id', 1).single();
+        const { data, error } = await supabaseClient.from('store_settings').select('id, banner_title, banner_images, stock_low_threshold, stock_sync_interval_sec').eq('id', 1).single();
         if (!error && data) {
             if (data.banner_title) document.getElementById('bannerTextEl').innerText = data.banner_title;
             if (data.banner_images && data.banner_images.length > 0) bannerImages = data.banner_images;
@@ -619,7 +619,7 @@ async function fetchProducts() {
         applyCurrentFilter();
         updateDashboardMetrics();
     } else {
-        const { data, error } = await supabaseClient.from('products').select('*').order('created_at', { ascending: false });
+        const { data, error } = await supabaseClient.from('products').select('id, created_at, type, category, name, price, exp, img, specs, is_available, updated_by, updated_at, sku, is_deleted, deleted_by, deleted_at').order('created_at', { ascending: false });
         if (error) {
             console.error("Supabase fetch error:", error.message);
             productGrid.innerHTML = `<p style="grid-column: 1/-1; text-align: center; color: #ff4757;">Database connection error: ${error.message}</p>`;
@@ -1455,7 +1455,7 @@ async function saveNewProduct() {
         localStorage.setItem('kosoepets_products_v741', JSON.stringify(products));
         fetchProducts();
     } else {
-        const { data: inserted, error } = await supabaseClient.from('products').insert([newProd]).select().single();
+        const { data: inserted, error } = await supabaseClient.from('products').insert([newProd]).select('id').single();
         if (error) {
             alert("Database security blocked action: " + error.message);
             return;
