@@ -1,7 +1,13 @@
 // ==========================================
 // 1. SUPABASE CONFIGURATION (Backend Sync + Staff Token Header)
 // ==========================================
-const APP_VERSION = 'v8.6';
+const APP_VERSION = 'v8.6-p1a';
+let shopName = 'Ko Soe Love Pets';
+let shopPhone = '+95 9 262 597 117';
+let shopAddress = '';
+let receiptFooter = 'Thank you for shopping with us!\nဝယ်ယူအားပေးမှုအတွက် ကျေးဇူးတင်ပါသည်';
+let expiryWarnDays1 = 30;
+let expiryWarnDays2 = 60;
 const SUPABASE_URL = 'https://moggsrqzhygvavsdcanh.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1vZ2dzcnF6aHlndmF2c2RjYW5oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0NzE0NzYsImV4cCI6MjExMDA0NzQ3Nn0.l8Et78xU1eo6f7UND-0ONHPPJfM_oJ-qEMyKUAZoPIU';
 
@@ -231,18 +237,34 @@ async function fetchSettings() {
         if (imgs && imgs.length > 0) bannerImages = imgs;
         renderBannerSlideshow();
     } else {
-        const { data, error } = await supabaseClient.from('store_settings').select('id, banner_title, banner_images, stock_low_threshold, stock_sync_interval_sec').eq('id', 1).single();
+        const { data, error } = await supabaseClient
+            .from('store_settings')
+            .select('id, banner_title, banner_images, stock_low_threshold, stock_sync_interval_sec, shop_name, shop_address, shop_phone, receipt_footer, expiry_warn_days_1, expiry_warn_days_2')
+            .eq('id', 1)
+            .single();
         if (!error && data) {
             if (data.banner_title) document.getElementById('bannerTextEl').innerText = data.banner_title;
             if (data.banner_images && data.banner_images.length > 0) bannerImages = data.banner_images;
             if (data.stock_low_threshold) stockLowThreshold = Number(data.stock_low_threshold);
             if (data.stock_sync_interval_sec) stockSyncIntervalSec = Number(data.stock_sync_interval_sec);
+            if (data.shop_name) shopName = data.shop_name;
+            shopPhone = data.shop_phone ?? '';
+            shopAddress = data.shop_address ?? '';
+            receiptFooter = data.receipt_footer ?? '';
+            if (data.expiry_warn_days_1) expiryWarnDays1 = Number(data.expiry_warn_days_1);
+            if (data.expiry_warn_days_2) expiryWarnDays2 = Number(data.expiry_warn_days_2);
 
-            const threshInput = document.getElementById('settingLowThreshold');
-            const intInput = document.getElementById('settingSyncInterval');
+            const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+            setVal('settingShopName', shopName);
+            setVal('settingShopPhone', shopPhone);
+            setVal('settingShopAddress', shopAddress);
+            setVal('settingReceiptFooter', receiptFooter);
+            setVal('settingLowThreshold', stockLowThreshold);
+            setVal('settingSyncInterval', stockSyncIntervalSec);
+            setVal('settingExpiryDays1', expiryWarnDays1);
+            setVal('settingExpiryDays2', expiryWarnDays2);
+
             const threshLbl = document.getElementById('dashLowThresholdLabel');
-            if (threshInput) threshInput.value = stockLowThreshold;
-            if (intInput) intInput.value = stockSyncIntervalSec;
             if (threshLbl) threshLbl.innerText = stockLowThreshold;
 
             renderBannerSlideshow();
@@ -359,24 +381,47 @@ function startStockAutoRefresh() {
 
 async function saveStockSyncSettings() {
     if (!hasPerm('settings.edit')) return;
-    const newThresh = Math.max(1, parseInt(document.getElementById('settingLowThreshold').value) || 5);
-    const newInt = Math.max(15, parseInt(document.getElementById('settingSyncInterval').value) || 60);
+    const newShopName = (document.getElementById('settingShopName')?.value || '').trim() || 'Ko Soe Love Pets';
+    const newShopPhone = (document.getElementById('settingShopPhone')?.value || '').trim();
+    const newShopAddress = (document.getElementById('settingShopAddress')?.value || '').trim();
+    const newFooter = (document.getElementById('settingReceiptFooter')?.value || '').trim();
+    const newThresh = Math.max(1, Math.min(500, parseInt(document.getElementById('settingLowThreshold').value) || 5));
+    const newInt = Math.max(15, Math.min(3600, parseInt(document.getElementById('settingSyncInterval').value) || 60));
+    const newD1 = Math.max(1, Math.min(365, parseInt(document.getElementById('settingExpiryDays1')?.value) || 30));
+    const newD2 = Math.max(newD1 + 1, Math.min(730, parseInt(document.getElementById('settingExpiryDays2')?.value) || 60));
 
-    const { error } = await supabaseClient.from('store_settings').upsert({
-        id: 1,
-        stock_low_threshold: newThresh,
-        stock_sync_interval_sec: newInt
+    const { data, error } = await supabaseClient.rpc('rpc_save_shop_profile', {
+        p_shop_name: newShopName,
+        p_shop_phone: newShopPhone,
+        p_shop_address: newShopAddress,
+        p_receipt_footer: newFooter,
+        p_low_threshold: newThresh,
+        p_sync_interval: newInt,
+        p_expiry_days_1: newD1,
+        p_expiry_days_2: newD2,
+        p_user_agent: navigator.userAgent
     });
-    if (error) {
-        alert("Error saving stock settings: " + error.message);
+    if (error || !data || !data.success) {
+        alert('Error saving shop & stock settings: ' + ((data && data.error) ? data.error : (error ? error.message : 'Unknown error')));
         return;
     }
 
+    shopName = newShopName;
+    shopPhone = newShopPhone;
+    shopAddress = newShopAddress;
+    receiptFooter = newFooter;
     stockLowThreshold = newThresh;
     stockSyncIntervalSec = newInt;
+    expiryWarnDays1 = newD1;
+    expiryWarnDays2 = newD2;
+
+    const d2El = document.getElementById('settingExpiryDays2');
+    if (d2El) d2El.value = newD2;
+    const threshLbl = document.getElementById('dashLowThresholdLabel');
+    if (threshLbl) threshLbl.innerText = newThresh;
+
     startStockAutoRefresh();
-    await writeAuditLog('UPDATE_SETTINGS', 'SETTINGS', 'stock_config', 'Stock Sync Settings', `Updated Low Stock threshold to ${newThresh} and sync interval to ${newInt}s`);
-    showToast('Stock sync settings updated!');
+    showToast('Shop profile & stock settings saved!');
     renderProducts(currentProducts);
     updateDashboardMetrics();
 }
@@ -619,7 +664,7 @@ async function fetchProducts() {
         applyCurrentFilter();
         updateDashboardMetrics();
     } else {
-        const { data, error } = await supabaseClient.from('products').select('id, created_at, type, category, name, price, exp, img, specs, is_available, updated_by, updated_at, sku, is_deleted, deleted_by, deleted_at').order('created_at', { ascending: false });
+        const { data, error } = await supabaseClient.from('products').select('id, created_at, type, category, name, price, exp, img, specs, is_available, updated_by, updated_at, sku, is_deleted, deleted_by, deleted_at, barcode, show_in_pos, base_unit_name').order('created_at', { ascending: false });
         if (error) {
             console.error("Supabase fetch error:", error.message);
             productGrid.innerHTML = `<p style="grid-column: 1/-1; text-align: center; color: #ff4757;">Database connection error: ${error.message}</p>`;
@@ -1369,6 +1414,22 @@ async function savePassword() {
 // ==========================================
 // 8. PRODUCT CRUD WITH GRANULAR PERMISSIONS & DIFF AUDIT LOGGING
 // ==========================================
+async function generateBarcodeInto(inputId) {
+    const el = document.getElementById(inputId);
+    if (!el) return;
+    if (useLocalFallback || !supabaseClient) {
+        alert('Barcode generator requires a live Supabase connection.');
+        return;
+    }
+    const { data, error } = await supabaseClient.rpc('rpc_generate_unique_barcode');
+    if (error || !data) {
+        alert('Could not generate barcode: ' + (error ? error.message : 'Empty response'));
+        return;
+    }
+    el.value = String(data).trim();
+    showToast('Generated EAN-13 barcode: ' + el.value);
+}
+
 async function openAddModal() {
     if (!hasPerm('product.add')) {
         alert("Permission denied: You do not have 'product.add' permission.");
@@ -1389,6 +1450,9 @@ async function openAddModal() {
     document.getElementById('addExp').value = '';
     document.getElementById('addAvailability').value = 'true';
     document.getElementById('addSpecs').value = '';
+    if (document.getElementById('addBarcode')) document.getElementById('addBarcode').value = '';
+    if (document.getElementById('addBaseUnitName')) document.getElementById('addBaseUnitName').value = 'Unit';
+    if (document.getElementById('addShowInPos')) document.getElementById('addShowInPos').value = 'true';
 
     document.getElementById('addImageGroup').classList.toggle('hidden', !hasPerm('product.image_edit'));
     document.getElementById('addModal').style.display = 'block';
@@ -1413,6 +1477,9 @@ function openEdit(id) {
     document.getElementById('editExp').value = item.exp;
     document.getElementById('editAvailability').value = (item.is_available === false) ? 'false' : 'true';
     document.getElementById('editSpecs').value = item.specs;
+    if (document.getElementById('editBarcode')) document.getElementById('editBarcode').value = item.barcode || '';
+    if (document.getElementById('editBaseUnitName')) document.getElementById('editBaseUnitName').value = item.base_unit_name || 'Unit';
+    if (document.getElementById('editShowInPos')) document.getElementById('editShowInPos').value = (item.show_in_pos === false) ? 'false' : 'true';
     document.getElementById('editImgFile').value = '';
 
     document.getElementById('editDetailsGroup').classList.toggle('hidden', !hasPerm('product.edit'));
@@ -1446,6 +1513,9 @@ async function saveNewProduct() {
         img: uploadedOrLinkedImg,
         specs: document.getElementById('addSpecs').value.trim() || '',
         is_available: document.getElementById('addAvailability').value === 'true',
+        barcode: (document.getElementById('addBarcode')?.value || '').trim() || null,
+        base_unit_name: (document.getElementById('addBaseUnitName')?.value || '').trim() || 'Unit',
+        show_in_pos: (document.getElementById('addShowInPos')?.value || 'true') === 'true',
         created_at: Date.now()
     };
 
@@ -1530,6 +1600,29 @@ async function saveEdit() {
             oldSnap.exp = oldItem.exp;
             newSnap.exp = newExp;
             diffs.push(`Exp: ${oldItem.exp} → ${newExp}`);
+        }
+        const newBarcode = (document.getElementById('editBarcode')?.value || '').trim() || null;
+        const newBaseUnit = (document.getElementById('editBaseUnitName')?.value || '').trim() || 'Unit';
+        const newShowInPos = (document.getElementById('editShowInPos')?.value || 'true') === 'true';
+
+        if (newBarcode !== (oldItem.barcode || null)) {
+            updates.barcode = newBarcode;
+            oldSnap.barcode = oldItem.barcode || null;
+            newSnap.barcode = newBarcode;
+            diffs.push(`Barcode: ${oldItem.barcode || 'None'} → ${newBarcode || 'None'}`);
+        }
+        if (newBaseUnit !== (oldItem.base_unit_name || 'Unit')) {
+            updates.base_unit_name = newBaseUnit;
+            oldSnap.base_unit_name = oldItem.base_unit_name || 'Unit';
+            newSnap.base_unit_name = newBaseUnit;
+            diffs.push(`Base Unit: ${oldItem.base_unit_name || 'Unit'} → ${newBaseUnit}`);
+        }
+        const oldShowInPos = oldItem.show_in_pos !== false;
+        if (newShowInPos !== oldShowInPos) {
+            updates.show_in_pos = newShowInPos;
+            oldSnap.show_in_pos = oldShowInPos;
+            newSnap.show_in_pos = newShowInPos;
+            diffs.push(`Show in POS: ${oldShowInPos ? 'Yes' : 'No'} → ${newShowInPos ? 'Yes' : 'No'}`);
         }
     }
 

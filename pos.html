@@ -6,7 +6,7 @@
     <title>Ko Soe Love Pets — POS Terminal (v8.6)</title>
     <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Noto+Sans+Myanmar:wght@400;500;700&family=Padauk:wght@400;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="pos.css">
+    <link rel="stylesheet" href="pos.css?v=8.6-p1a">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -241,8 +241,31 @@
         </div>
 
         <div class="pos-panel-card">
-            <div class="subview-header">
-                <h3><i class="fa fa-history"></i> <span data-i18n="ledger_heading">Stock Movement Ledger (Last 100 Movements)</span></h3>
+            <div class="subview-header" style="flex-wrap:wrap; gap:10px;">
+                <h3><i class="fa fa-history"></i> <span data-i18n="ledger_heading">Stock Movement Ledger</span> <small id="movTotalBadge" style="color:#64748b; font-weight:600;"></small></h3>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                    <input type="text" id="movFilterSearch" placeholder="Name / SKU / Barcode" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px; width:165px;">
+                    <select id="movFilterType" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px;">
+                        <option value="ALL">All Types</option>
+                        <option value="SALE">SALE</option>
+                        <option value="VOID">VOID</option>
+                        <option value="RESTOCK">RESTOCK</option>
+                        <option value="ADJUSTMENT">ADJUSTMENT</option>
+                        <option value="PO_RECEIVE">PO_RECEIVE</option>
+                    </select>
+                    <select id="movFilterDir" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px;">
+                        <option value="ALL">In &amp; Out</option>
+                        <option value="IN">In (+)</option>
+                        <option value="OUT">Out (-)</option>
+                        <option value="ADJUST">Adjust</option>
+                    </select>
+                    <input type="text" id="movFilterActor" placeholder="Staff username" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px; width:125px;">
+                    <input type="text" id="movFilterRef" placeholder="Ref / Note" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px; width:120px;">
+                    <input type="date" id="movFilterFrom" title="From date (Asia/Yangon)" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px;">
+                    <input type="date" id="movFilterTo" title="To date (Asia/Yangon)" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px;">
+                    <button type="button" class="btn-sm primary" onclick="fetchStockMovements()">Filter</button>
+                    <button type="button" class="btn-sm" onclick="resetMovementFilters()">Reset</button>
+                </div>
             </div>
             <div class="table-wrap">
                 <table class="pos-table">
@@ -310,6 +333,6 @@
     </div>
 
     <div class="toast-msg hidden" id="posToast"></div>
-    <script src="pos.js"></script>
+    <script src="pos.js?v=8.6-p1a"></script>
 </body>
 </html>

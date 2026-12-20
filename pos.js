@@ -18,6 +18,32 @@ let selectedCategory = 'ALL';
 let posCart = [];
 let salesHistory = [];
 let stockMovements = [];
+let shopProfile = {
+    shop_name: 'Ko Soe Love Pets',
+    shop_phone: '+95 9 262 597 117',
+    shop_address: '',
+    receipt_footer: 'Thank you for shopping with us!\nဝယ်ယူအားပေးမှုအတွက် ကျေးဇူးတင်ပါသည်'
+};
+let expiryWarnDays1 = 30;
+let expiryWarnDays2 = 60;
+let pendingSaleIdemKey = null;
+let pendingRestockIdemKey = null;
+
+function makeIdempotencyKey(prefix) {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+        return `${prefix}_${window.crypto.randomUUID()}`;
+    }
+    return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function getExpiryTextStyle(expStr) {
+    if (!expStr || !/^\d{4}-\d{2}-\d{2}$/.test(expStr)) return '';
+    const diffDays = Math.ceil((new Date(expStr + 'T00:00:00').getTime() - new Date().setHours(0, 0, 0, 0)) / 86400000);
+    if (diffDays <= 0) return 'color:#dc2626;font-weight:800;';
+    if (diffDays <= expiryWarnDays1) return 'color:#ea580c;font-weight:800;';
+    if (diffDays <= expiryWarnDays2) return 'color:#b45309;font-weight:700;';
+    return '';
+}
 
 const posTranslations = {
     en: {
@@ -407,14 +433,31 @@ function switchPosTab(tab) {
 // ==========================================
 async function refreshPosData() {
     const [settingsRes, prodRes, stockRes] = await Promise.all([
-        supabaseClient.from('store_settings').select('stock_low_threshold').eq('id', 1).single(),
-        supabaseClient.from('products').select('id, created_at, type, category, name, price, exp, img, specs, is_available, updated_by, updated_at, sku, is_deleted, deleted_by, deleted_at').order('sku', { ascending: true }),
+        supabaseClient
+            .from('store_settings')
+            .select('stock_low_threshold, shop_name, shop_address, shop_phone, receipt_footer, expiry_warn_days_1, expiry_warn_days_2')
+            .eq('id', 1)
+            .single(),
+        supabaseClient
+            .from('products')
+            .select('id, created_at, type, category, name, price, exp, img, specs, is_available, updated_by, updated_at, sku, is_deleted, deleted_by, deleted_at, barcode, show_in_pos, base_unit_name')
+            .order('sku', { ascending: true }),
         supabaseClient.from('product_stock').select('*')
     ]);
 
-    if (settingsRes.data && settingsRes.data.stock_low_threshold) {
-        lowThreshold = Number(settingsRes.data.stock_low_threshold);
-        document.getElementById('kpiLowThresh').innerText = lowThreshold;
+    if (settingsRes.data) {
+        if (settingsRes.data.stock_low_threshold) {
+            lowThreshold = Number(settingsRes.data.stock_low_threshold);
+            document.getElementById('kpiLowThresh').innerText = lowThreshold;
+        }
+        shopProfile = {
+            shop_name: settingsRes.data.shop_name || 'Ko Soe Love Pets',
+            shop_phone: settingsRes.data.shop_phone || '',
+            shop_address: settingsRes.data.shop_address || '',
+            receipt_footer: settingsRes.data.receipt_footer || ''
+        };
+        if (settingsRes.data.expiry_warn_days_1) expiryWarnDays1 = Number(settingsRes.data.expiry_warn_days_1);
+        if (settingsRes.data.expiry_warn_days_2) expiryWarnDays2 = Number(settingsRes.data.expiry_warn_days_2);
     }
 
     products = prodRes.data || [];
@@ -470,10 +513,12 @@ function renderPosCatalog() {
     const q = document.getElementById('posSearchInput').value.toLowerCase().trim();
 
     let list = products.filter(p => {
+        if (p.show_in_pos === false) return false;
         if (selectedCategory !== 'ALL' && p.type !== selectedCategory) return false;
         if (!q) return true;
         return (
             (p.sku && p.sku.toLowerCase().includes(q)) ||
+            (p.barcode && String(p.barcode).toLowerCase().includes(q)) ||
             (p.name && p.name.toLowerCase().includes(q)) ||
             (p.category && p.category.toLowerCase().includes(q))
         );
@@ -509,7 +554,7 @@ function renderPosCatalog() {
                 </div>
                 <div class="pos-tile-bottom">
                     <div class="pos-tile-price">${Number(p.price).toLocaleString()} MMK</div>
-                    <div class="pos-tile-exp">Exp: ${escapeHtml(expDisplay)}</div>
+                    <div class="pos-tile-exp" style="${getExpiryTextStyle(expDisplay)}">Exp: ${escapeHtml(expDisplay)}</div>
                 </div>
             </div>
         `;
@@ -521,7 +566,12 @@ function handleBarcodeOrSkuEnter() {
     const code = input.value.trim().toUpperCase();
     if (!code) return;
 
-    const exact = products.find(p => p.sku && p.sku.toUpperCase() === code);
+    const exact = products.find(p =>
+        p.show_in_pos !== false && (
+            (p.sku && p.sku.toUpperCase() === code) ||
+            (p.barcode && String(p.barcode).trim().toUpperCase() === code)
+        )
+    );
     if (exact) {
         addPosCartItem(exact.id);
         input.value = '';
@@ -563,6 +613,7 @@ function addPosCartItem(productId) {
             qty: 1
         });
     }
+    pendingSaleIdemKey = null;
     renderPosCart();
 }
 
@@ -583,10 +634,12 @@ function changePosCartQty(productId, delta) {
     if (item.qty <= 0) {
         posCart = posCart.filter(c => Number(c.id) !== Number(productId));
     }
+    pendingSaleIdemKey = null;
     renderPosCart();
 }
 
 function clearPosCart() {
+    pendingSaleIdemKey = null;
     posCart = [];
     document.getElementById('posDiscountInput').value = 0;
     document.getElementById('posCashTendered').value = '';
@@ -691,8 +744,9 @@ async function completePosSale() {
     btn.disabled = true;
 
     try {
+        if (!pendingSaleIdemKey) pendingSaleIdemKey = makeIdempotencyKey('sale');
         const itemsPayload = posCart.map(c => ({ id: c.id, qty: c.qty }));
-        const { data, error } = await supabaseClient.rpc('rpc_complete_pos_sale', {
+        const { data, error } = await supabaseClient.rpc('rpc_complete_pos_sale_v2', {
             p_items: itemsPayload,
             p_sale_channel: channel,
             p_payment_method: paymentMethod,
@@ -700,14 +754,18 @@ async function completePosSale() {
             p_customer_note: customerNote || null,
             p_discount: discount,
             p_cash_tendered: cashTendered,
+            p_shift_id: null,
+            p_idempotency_key: pendingSaleIdemKey,
             p_user_agent: navigator.userAgent
         });
 
         if (error || !data || !data.success) {
+            if (data && data.success === false) pendingSaleIdemKey = null;
             alert('Sale blocked: ' + ((data && data.error) ? data.error : (error ? error.message : 'Unknown error')));
             await refreshPosData();
             return;
         }
+        pendingSaleIdemKey = null;
 
         const receiptSnapshot = {
             receipt_no: data.receipt_no,
@@ -731,7 +789,7 @@ async function completePosSale() {
             }))
         };
 
-        showPosToast(`Receipt ${data.receipt_no} completed!`);
+        showPosToast(data.duplicate ? `Already saved as receipt ${data.receipt_no}.` : `Receipt ${data.receipt_no} completed!`);
         clearPosCart();
         toggleMobileReceiptDrawer(false);
         await refreshPosData();
@@ -787,8 +845,9 @@ function printPosReceipt(sale) {
         </head>
         <body>
             <div class="center">
-                <strong style="font-size:17px;">KO SOE LOVE PETS</strong><br>
-                Viber: +959262597117<br>
+                <strong style="font-size:17px;">${escapeHtml(shopProfile.shop_name || 'Ko Soe Love Pets')}</strong><br>
+                ${shopProfile.shop_phone ? `${escapeHtml(shopProfile.shop_phone)}<br>` : ''}
+                ${shopProfile.shop_address ? `${escapeHtml(shopProfile.shop_address)}<br>` : ''}
                 TikTok: @ko.soe1376
             </div>
             <div class="divider"></div>
@@ -811,8 +870,7 @@ function printPosReceipt(sale) {
             </div>
             <div class="divider"></div>
             <div class="center" style="margin-top:8px;">
-                Thank you for shopping with us!<br>
-                ဝယ်ယူအားပေးမှုအတွက် ကျေးဇူးတင်ပါသည်
+                ${escapeHtml(shopProfile.receipt_footer || 'Thank you for shopping with us!').replace(/\n/g, '<br>')}
             </div>
             <script>window.onload = function() { setTimeout(function(){ window.print(); }, 350); };<\/script>
         </body>
@@ -858,8 +916,9 @@ function openRestockModal(productId) {
     if (!prod) return;
     const st = getStockForProduct(prod);
 
+    pendingRestockIdemKey = null;
     document.getElementById('restockProductId').value = prod.id;
-    document.getElementById('restockProductLabel').innerText = `${prod.name} [${prod.sku}] — ${currentPosLang === 'mm' ? 'လက်ရှိလက်ကျန်' : 'Current Stock'}: ${st.qty}`;
+    document.getElementById('restockProductLabel').innerText = `${prod.name} [${prod.sku}] — ${currentPosLang === 'mm' ? 'လက်ရှိလက်ကျန်' : 'Current Stock'}: ${st.qty} ${prod.base_unit_name || 'Unit'}`;
     document.getElementById('restockMode').value = 'ADD';
     document.getElementById('restockQtyInput').value = 10;
     document.getElementById('restockNoteInput').value = '';
@@ -873,32 +932,42 @@ function closeRestockModal() {
 async function submitRestock() {
     const productId = Number(document.getElementById('restockProductId').value);
     const mode = document.getElementById('restockMode').value;
-    const qty = parseInt(document.getElementById('restockQtyInput').value);
+    const qty = Number(document.getElementById('restockQtyInput').value);
     const note = document.getElementById('restockNoteInput').value.trim();
     const btn = document.getElementById('saveRestockBtn');
 
-    if (isNaN(qty) || qty < 0) {
+    if (isNaN(qty) || qty < 0 || (mode === 'ADD' && qty === 0)) {
         alert('Please enter a valid quantity.');
         return;
     }
 
+    const prod = products.find(p => Number(p.id) === productId);
+    if (!pendingRestockIdemKey) pendingRestockIdemKey = makeIdempotencyKey('rst');
+
     btn.disabled = true;
     try {
-        const { data, error } = await supabaseClient.rpc('rpc_restock_product', {
+        const { data, error } = await supabaseClient.rpc('rpc_restock_with_guard', {
             p_product_id: productId,
             p_mode: mode,
             p_qty: qty,
+            p_unit_multiplier: 1,
+            p_unit_name: (prod && prod.base_unit_name) ? prod.base_unit_name : 'Unit',
             p_note: note || null,
+            p_idempotency_key: pendingRestockIdemKey,
             p_user_agent: navigator.userAgent
         });
 
         if (error || !data || !data.success) {
+            if (data && data.success === false) pendingRestockIdemKey = null;
             alert('Stock update failed: ' + ((data && data.error) ? data.error : (error ? error.message : 'Error')));
             return;
         }
 
+        pendingRestockIdemKey = null;
         closeRestockModal();
-        showPosToast(`Stock updated (${data.qty_before} → ${data.qty_after})`);
+        showPosToast(data.duplicate
+            ? `Already applied (${data.qty_before} → ${data.qty_after})`
+            : `Stock updated (${data.qty_before} → ${data.qty_after})`);
         await refreshPosData();
     } finally {
         btn.disabled = false;
@@ -1002,7 +1071,7 @@ async function voidPosReceipt(saleId, receiptNo) {
     const reason = prompt(`Enter reason to VOID receipt ${receiptNo} (stock will be restored automatically):`, 'Customer return / entry mistake');
     if (reason === null) return;
 
-    const { data, error } = await supabaseClient.rpc('rpc_void_pos_sale', {
+    const { data, error } = await supabaseClient.rpc('rpc_void_pos_sale_v2', {
         p_sale_id: saleId,
         p_reason: reason,
         p_user_agent: navigator.userAgent
@@ -1019,19 +1088,45 @@ async function voidPosReceipt(saleId, receiptNo) {
     await fetchStockMovements();
 }
 
-async function fetchStockMovements() {
-    const { data, error } = await supabaseClient
-        .from('stock_movements')
-        .select('*')
-        .order('id', { ascending: false })
-        .limit(100);
+function resetMovementFilters() {
+    ['movFilterSearch', 'movFilterActor', 'movFilterRef', 'movFilterFrom', 'movFilterTo'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+    });
+    const tEl = document.getElementById('movFilterType');
+    if (tEl) tEl.value = 'ALL';
+    const dEl = document.getElementById('movFilterDir');
+    if (dEl) dEl.value = 'ALL';
+    fetchStockMovements();
+}
 
-    if (error) return;
-    stockMovements = data || [];
+async function fetchStockMovements() {
+    const val = (id) => (document.getElementById(id)?.value || '').trim() || null;
+    const { data, error } = await supabaseClient.rpc('rpc_get_stock_movements_filtered', {
+        p_limit: 200,
+        p_offset: 0,
+        p_search: val('movFilterSearch'),
+        p_movement_type: val('movFilterType') || 'ALL',
+        p_direction: val('movFilterDir') || 'ALL',
+        p_actor: val('movFilterActor'),
+        p_reference: val('movFilterRef'),
+        p_date_from: val('movFilterFrom'),
+        p_date_to: val('movFilterTo')
+    });
+
     const tbody = document.getElementById('posMovementsTableBody');
+    const badge = document.getElementById('movTotalBadge');
+    if (error || !data || !data.success) {
+        if (badge) badge.innerText = '';
+        if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#dc2626;">${escapeHtml((data && data.error) || (error ? error.message : 'Failed to load movements'))}</td></tr>`;
+        return;
+    }
+
+    stockMovements = data.rows || [];
+    if (badge) badge.innerText = `(${stockMovements.length} of ${data.total ?? stockMovements.length})`;
 
     if (stockMovements.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#64748b;">No stock movements recorded yet.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#64748b;">No stock movements match these filters.</td></tr>';
         return;
     }
 
@@ -1039,11 +1134,12 @@ async function fetchStockMovements() {
         const dt = new Date(m.created_at).toLocaleString();
         const sign = m.qty_change > 0 ? `+${m.qty_change}` : `${m.qty_change}`;
         const color = m.qty_change > 0 ? '#16a34a' : '#dc2626';
+        const bc = m.product_barcode ? `<br><small style="color:#64748b;">${escapeHtml(m.product_barcode)}</small>` : '';
 
         return `
             <tr>
                 <td><small>${dt}</small></td>
-                <td><code>${escapeHtml(m.product_sku)}</code></td>
+                <td><code>${escapeHtml(m.product_sku)}</code>${bc}</td>
                 <td>${escapeHtml(m.product_name)}</td>
                 <td><strong>${escapeHtml(m.movement_type)}</strong></td>
                 <td><strong style="color:${color};">${sign}</strong></td>

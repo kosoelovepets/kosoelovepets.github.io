@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ko Soe Love Pets - v8.6</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=8.6-p1a">
     <!-- Supabase CDN -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <!-- HEIC/HEIF Image Conversion Library -->
@@ -281,13 +281,31 @@
                 <button type="button" class="edit-btn" onclick="openAboutEdit()"><i class="fa fa-info-circle"></i> Edit About Us</button>
                 <button type="button" class="edit-btn" onclick="openContactEdit()"><i class="fa fa-address-book"></i> Edit Contact Us</button>
             </div>
-            <div class="perm-matrix-box" style="max-width:480px;">
-                <h3 style="font-size:18px;margin-bottom:10px;">POS Stock Display Thresholds</h3>
+            <div class="perm-matrix-box" style="max-width:560px;">
+                <h3 style="font-size:18px;margin-bottom:10px;">Shop Profile, Receipt &amp; Alert Thresholds</h3>
+                <label>Shop Name (Printed on POS Receipts):</label>
+                <input type="text" id="settingShopName" value="Ko Soe Love Pets" style="margin-bottom:10px;">
+                <label>Shop Phone / Viber:</label>
+                <input type="text" id="settingShopPhone" placeholder="+95 9 262 597 117" style="margin-bottom:10px;">
+                <label>Shop Address (Printed on Receipts):</label>
+                <input type="text" id="settingShopAddress" placeholder="Optional street address" style="margin-bottom:10px;">
+                <label>Receipt Footer Message:</label>
+                <textarea id="settingReceiptFooter" rows="2" placeholder="Thank you for shopping with us!" style="margin-bottom:10px;"></textarea>
                 <label>Low Stock Threshold (Qty &le; this shows Low Stock):</label>
-                <input type="number" id="settingLowThreshold" min="1" max="100" value="5" style="margin-bottom:10px;">
+                <input type="number" id="settingLowThreshold" min="1" max="500" value="5" style="margin-bottom:10px;">
                 <label>Auto-Sync Interval (Seconds):</label>
                 <input type="number" id="settingSyncInterval" min="15" max="3600" value="60" style="margin-bottom:10px;">
-                <button type="button" class="add-staff-btn" onclick="saveStockSyncSettings()">Save Stock Settings</button>
+                <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+                    <div style="flex:1; min-width:160px;">
+                        <label>Expiry Alert 1 (Days — Urgent):</label>
+                        <input type="number" id="settingExpiryDays1" min="1" max="365" value="30">
+                    </div>
+                    <div style="flex:1; min-width:160px;">
+                        <label>Expiry Alert 2 (Days — Warning):</label>
+                        <input type="number" id="settingExpiryDays2" min="2" max="730" value="60">
+                    </div>
+                </div>
+                <button type="button" class="add-staff-btn" onclick="saveStockSyncSettings()">Save Shop &amp; Stock Settings</button>
             </div>
         </section>
 
@@ -371,6 +389,24 @@
             <label>Product ID / SKU (Auto-Generated):</label>
             <input type="text" id="addSku" placeholder="Auto-generated (e.g. P00012)" readonly style="background:#f1f5f9; color:#64748b; cursor:not-allowed;">
             <small style="color:#64748b; margin-top:-6px; margin-bottom:6px; display:block;">System assigns sequential SKU automatically to prevent human errors.</small>
+            <label>Barcode (EAN-13, optional):</label>
+            <div style="display:flex; gap:8px; margin-bottom:6px;">
+                <input type="text" id="addBarcode" placeholder="Scan or generate EAN-13" style="margin-bottom:0; flex:1;">
+                <button type="button" class="edit-btn" onclick="generateBarcodeInto('addBarcode')" style="white-space:nowrap;">Generate</button>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:6px;">
+                <div style="flex:1; min-width:140px;">
+                    <label>Base Unit Name:</label>
+                    <input type="text" id="addBaseUnitName" value="Unit" placeholder="e.g. Pack, Bottle, Can">
+                </div>
+                <div style="flex:1; min-width:140px;">
+                    <label>Show in POS Register:</label>
+                    <select id="addShowInPos">
+                        <option value="true" selected>Yes (Sellable in POS)</option>
+                        <option value="false">No (Hidden from POS)</option>
+                    </select>
+                </div>
+            </div>
             <label>Type:</label>
             <select id="addType">
                 <option value="All">All</option>
@@ -427,6 +463,24 @@
             <div id="editDetailsGroup">
                 <label>Product ID / SKU (Matches POS SKU, e.g. P00001):</label>
                 <input type="text" id="editSku" placeholder="e.g. P001">
+                <label>Barcode (EAN-13, optional):</label>
+                <div style="display:flex; gap:8px; margin-bottom:6px;">
+                    <input type="text" id="editBarcode" placeholder="Scan or generate EAN-13" style="margin-bottom:0; flex:1;">
+                    <button type="button" class="edit-btn" onclick="generateBarcodeInto('editBarcode')" style="white-space:nowrap;">Generate</button>
+                </div>
+                <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:6px;">
+                    <div style="flex:1; min-width:140px;">
+                        <label>Base Unit Name:</label>
+                        <input type="text" id="editBaseUnitName" value="Unit" placeholder="e.g. Pack, Bottle, Can">
+                    </div>
+                    <div style="flex:1; min-width:140px;">
+                        <label>Show in POS Register:</label>
+                        <select id="editShowInPos">
+                            <option value="true">Yes (Sellable in POS)</option>
+                            <option value="false">No (Hidden from POS)</option>
+                        </select>
+                    </div>
+                </div>
                 <label>Type:</label>
                 <select id="editType">
                     <option value="All">All</option>
@@ -652,6 +706,6 @@
     </div>
 </div>
  
-    <script src="script.js"></script>
+    <script src="script.js?v=8.6-p1a"></script>
 </body>
 </html>
