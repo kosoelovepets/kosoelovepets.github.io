@@ -6,7 +6,7 @@
     <title>Ko Soe Love Pets — POS Terminal (v8.6)</title>
     <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Noto+Sans+Myanmar:wght@400;500;700&family=Padauk:wght@400;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="pos.css?v=8.6-p1a">
+    <link rel="stylesheet" href="pos.css?v=8.6-p2">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -27,6 +27,7 @@
             </div>
 
             <div class="pos-top-right-account">
+                <button type="button" class="cashier-chip hidden" id="posShiftChip" onclick="switchPosTab('shifts')" title="Open Register Shifts &amp; Cash Drawer" style="cursor:pointer; border:none;"></button>
                 <span class="cashier-chip hidden" id="posCashierChip"></span>
                 <button type="button" class="btn-top danger pos-logout-icon-btn hidden" id="posLogoutBtn" onclick="posLogout()" title="Logout">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -48,6 +49,9 @@
             </button>
             <button type="button" class="pos-tab-btn" id="navHistoryBtn" onclick="switchPosTab('history')">
                 <i class="fa fa-receipt"></i> <span data-i18n="tab_history">Sales &amp; Ledger</span>
+            </button>
+            <button type="button" class="pos-tab-btn hidden" id="navShiftsBtn" onclick="switchPosTab('shifts')">
+                <i class="fa fa-wallet"></i> <span data-i18n="tab_shifts">Shifts &amp; Drawer</span>
             </button>
         </nav>
 
@@ -287,6 +291,163 @@
         </div>
     </section>
 
+    <!-- TAB 4: REGISTER SHIFTS & CASH DRAWER (Phase 2) -->
+    <section class="pos-subview hidden" id="posShiftsView">
+        <!-- No Active Shift Panel -->
+        <div class="pos-panel-card" id="shiftOpenCard" style="max-width:520px; margin:0 auto 16px auto;">
+            <div class="subview-header">
+                <div>
+                    <h2><i class="fa fa-door-open"></i> <span data-i18n="shift_open_heading">Open Register Shift</span></h2>
+                    <p style="color:#64748b; font-size:14px;" data-i18n="shift_open_sub">Enter your starting cash float before taking in-store payments.</p>
+                </div>
+            </div>
+            <div class="field-group" style="margin-bottom:10px;">
+                <label data-i18n="lbl_opening_cash">Opening Float Cash (MMK)</label>
+                <input type="number" id="shiftOpeningCashInput" min="0" value="0" placeholder="e.g. 50000">
+            </div>
+            <div class="field-group" style="margin-bottom:14px;">
+                <label data-i18n="lbl_shift_open_note">Opening Note (Optional)</label>
+                <input type="text" id="shiftOpenNoteInput" placeholder="e.g. Morning shift start">
+            </div>
+            <button type="button" class="btn-checkout" id="openShiftBtn" onclick="openPosShift()">
+                <i class="fa fa-play-circle"></i> <span data-i18n="btn_open_shift">Open Shift</span>
+            </button>
+        </div>
+
+        <!-- Active Shift Dashboard -->
+        <div id="shiftActiveWrap" class="hidden">
+            <div class="pos-panel-card" style="margin-bottom:16px;">
+                <div class="subview-header" style="flex-wrap:wrap; gap:10px;">
+                    <div>
+                        <h2 style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <i class="fa fa-cash-register"></i>
+                            <span id="activeShiftTitle">Active Shift</span>
+                            <span class="stock-badge in" style="font-size:12px;">OPEN</span>
+                        </h2>
+                        <p id="activeShiftMeta" style="color:#64748b; font-size:13px;"></p>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" class="btn-sm" onclick="loadActiveShift(); fetchShiftsHistory();"><i class="fa fa-sync-alt"></i> Refresh</button>
+                        <button type="button" class="btn-sm primary" onclick="printActiveShiftZReport()"><i class="fa fa-print"></i> <span data-i18n="btn_print_z">Print Z-Report</span></button>
+                    </div>
+                </div>
+
+                <div class="kpi-strip" style="margin-bottom:0;">
+                    <div class="kpi-box"><small data-i18n="kpi_opening">Opening Float</small><div id="shiftKpiOpening">0 MMK</div></div>
+                    <div class="kpi-box"><small data-i18n="kpi_cash_sales">Cash Sales</small><div id="shiftKpiCashSales" style="color:#16a34a;">0 MMK</div></div>
+                    <div class="kpi-box"><small data-i18n="kpi_noncash_sales">KBZ / Wave / Bank</small><div id="shiftKpiNonCashSales" style="color:#2563eb;">0 MMK</div></div>
+                    <div class="kpi-box"><small data-i18n="kpi_expected_cash">Expected Drawer Cash</small><div id="shiftKpiExpected" style="color:#0f172a; font-weight:800;">0 MMK</div></div>
+                </div>
+                <div style="display:flex; gap:14px; flex-wrap:wrap; margin-top:12px; font-size:13px; color:#475569; font-weight:600;">
+                    <span>Cash In: <strong id="shiftMiniCashIn" style="color:#16a34a;">0 MMK</strong></span>
+                    <span>Cash Out: <strong id="shiftMiniCashOut" style="color:#dc2626;">0 MMK</strong></span>
+                    <span>Safe Drop: <strong id="shiftMiniSafeDrop" style="color:#d97706;">0 MMK</strong></span>
+                    <span>Completed Sales: <strong id="shiftMiniSaleCount">0</strong></span>
+                    <span>Voided: <strong id="shiftMiniVoidCount" style="color:#dc2626;">0</strong></span>
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px; margin-bottom:16px;">
+                <!-- Cash Drawer Movement Form -->
+                <div class="pos-panel-card">
+                    <h3 style="margin-bottom:10px;"><i class="fa fa-money-bill-transfer"></i> <span data-i18n="shift_drawer_heading">Cash Drawer Movement</span></h3>
+                    <div class="field-group" style="margin-bottom:10px;">
+                        <label data-i18n="lbl_move_type">Movement Type</label>
+                        <select id="drawerMoveType">
+                            <option value="CASH_IN">CASH_IN (+ Add Cash to Drawer)</option>
+                            <option value="CASH_OUT">CASH_OUT (- Paid Out / Expense)</option>
+                            <option value="SAFE_DROP">SAFE_DROP (- Move to Safe)</option>
+                        </select>
+                    </div>
+                    <div class="field-group" style="margin-bottom:10px;">
+                        <label data-i18n="lbl_amount_mmk">Amount (MMK)</label>
+                        <input type="number" id="drawerMoveAmount" min="1" placeholder="e.g. 20000">
+                    </div>
+                    <div class="field-group" style="margin-bottom:12px;">
+                        <label data-i18n="lbl_reason_required">Reason (Required)</label>
+                        <input type="text" id="drawerMoveReason" placeholder="e.g. Change coins / Delivery fee / Safe drop">
+                    </div>
+                    <button type="button" class="btn-sm primary" id="addDrawerMoveBtn" onclick="submitDrawerMovement()" style="width:100%; padding:10px; font-size:14px;">
+                        <i class="fa fa-plus-circle"></i> <span data-i18n="btn_record_drawer">Record Drawer Movement</span>
+                    </button>
+                </div>
+
+                <!-- Close Shift & Reconcile Form -->
+                <div class="pos-panel-card">
+                    <h3 style="margin-bottom:10px;"><i class="fa fa-door-closed"></i> <span data-i18n="shift_close_heading">Close Shift &amp; Reconcile</span></h3>
+                    <div class="field-group" style="margin-bottom:10px;">
+                        <label data-i18n="lbl_counted_cash">Actual Counted Cash in Drawer (MMK)</label>
+                        <input type="number" id="shiftCountedCashInput" min="0" placeholder="Enter physical count" oninput="recalcShiftVariance()">
+                    </div>
+                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:14px;">
+                        <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                            <span>Expected:</span><strong id="shiftCloseExpectedVal">0 MMK</strong>
+                        </div>
+                        <div style="display:flex; justify-content:space-between;">
+                            <span>Variance (Counted &minus; Expected):</span><strong id="shiftCloseVarianceVal">0 MMK</strong>
+                        </div>
+                    </div>
+                    <div class="field-group" style="margin-bottom:12px;">
+                        <label data-i18n="lbl_close_note">Closing Note (Optional)</label>
+                        <input type="text" id="shiftCloseNoteInput" placeholder="e.g. All balanced / short note">
+                    </div>
+                    <button type="button" class="btn-sm danger" id="closeShiftBtn" onclick="closePosShift()" style="width:100%; padding:10px; font-size:14px;">
+                        <i class="fa fa-lock"></i> <span data-i18n="btn_close_shift">Close Shift &amp; Save Count</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Current Shift Drawer Movements Table -->
+            <div class="pos-panel-card" style="margin-bottom:16px;">
+                <h3 style="margin-bottom:10px;"><i class="fa fa-list"></i> <span data-i18n="shift_moves_heading">Current Shift Drawer Movements</span></h3>
+                <div class="table-wrap">
+                    <table class="pos-table">
+                        <thead>
+                            <tr>
+                                <th data-i18n="th_time">Time</th>
+                                <th data-i18n="th_type">Type</th>
+                                <th>Amount (MMK)</th>
+                                <th>Reason</th>
+                                <th data-i18n="th_staff">Staff</th>
+                            </tr>
+                        </thead>
+                        <tbody id="shiftMovementsTableBody">
+                            <tr><td colspan="5" style="text-align:center; color:#64748b;">No drawer movements recorded yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Shift History Table -->
+        <div class="pos-panel-card">
+            <div class="subview-header">
+                <h3><i class="fa fa-clock-rotate-left"></i> <span data-i18n="shift_history_heading">Recent Shift History</span></h3>
+                <button type="button" class="btn-sm" onclick="fetchShiftsHistory()"><i class="fa fa-sync-alt"></i> Refresh</button>
+            </div>
+            <div class="table-wrap">
+                <table class="pos-table">
+                    <thead>
+                        <tr>
+                            <th>Shift #</th>
+                            <th>Opened</th>
+                            <th>Closed</th>
+                            <th>Opening Float</th>
+                            <th>Expected</th>
+                            <th>Counted</th>
+                            <th>Variance</th>
+                            <th data-i18n="th_status">Status</th>
+                            <th data-i18n="th_action">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="shiftsHistoryTableBody">
+                        <tr><td colspan="9" style="text-align:center; color:#64748b;">Loading shifts...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
     <!-- RESTOCK / ADJUST MODAL -->
     <div class="pos-modal" id="restockModal" onclick="if(event.target===this) closeRestockModal()">
         <div class="pos-modal-box">
@@ -333,6 +494,6 @@
     </div>
 
     <div class="toast-msg hidden" id="posToast"></div>
-    <script src="pos.js?v=8.6-p1a"></script>
+    <script src="pos.js?v=8.6-p2"></script>
 </body>
 </html>

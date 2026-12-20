@@ -1,7 +1,7 @@
 // ==========================================
 // 1. SUPABASE CONFIGURATION (Backend Sync + Staff Token Header)
 // ==========================================
-const APP_VERSION = 'v8.6-p1a';
+const APP_VERSION = 'v8.6-p2';
 let shopName = 'Ko Soe Love Pets';
 let shopPhone = '+95 9 262 597 117';
 let shopAddress = '';
@@ -1275,7 +1275,7 @@ function applyStaffUIState() {
     document.getElementById('tabBtnLogs').classList.toggle('hidden', !hasPerm('logs.view'));
     document.getElementById('tabBtnSettings').classList.toggle('hidden', !hasPerm('settings.edit'));
     const posNavBtn = document.getElementById('openPosTerminalBtn');
-    if (posNavBtn) posNavBtn.classList.toggle('hidden', !(hasPerm('pos.sell') || hasPerm('pos.restock')));
+    if (posNavBtn) posNavBtn.classList.toggle('hidden', !(hasPerm('pos.sell') || hasPerm('pos.restock') || hasPerm('pos.shift')));
 
     if (!loggedIn) {
         clearTimeout(storefrontIdleTimer);
