@@ -1,5 +1,5 @@
 // ==========================================
-// KO SOE LOVE PETS v8.6-p3 — POS TERMINAL ENGINE
+// KO SOE LOVE PETS v8.6-p3 (Fixed) — POS TERMINAL ENGINE
 // Supports Pyidaungsu Myanmar Unicode + EN/MM Language Switcher
 // Includes Phase 2 (Shifts & Drawer) + Phase 3 (Suppliers & POs)
 // ==========================================
@@ -576,7 +576,7 @@ async function refreshPosData() {
             .single(),
         supabaseClient
             .from('products')
-            .select('id, created_at, type, category, name, price, cost_price, exp, img, specs, is_available, updated_by, updated_at, sku, is_deleted, deleted_by, deleted_at, barcode, show_in_pos, base_unit_name')
+            .select('id, created_at, type, category, name, price, exp, img, specs, is_available, updated_by, updated_at, sku, is_deleted, deleted_by, deleted_at, barcode, show_in_pos, base_unit_name')
             .order('sku', { ascending: true }),
         supabaseClient.from('product_stock').select('*')
     ]);
@@ -594,6 +594,11 @@ async function refreshPosData() {
         };
         if (settingsRes.data.expiry_warn_days_1) expiryWarnDays1 = Number(settingsRes.data.expiry_warn_days_1);
         if (settingsRes.data.expiry_warn_days_2) expiryWarnDays2 = Number(settingsRes.data.expiry_warn_days_2);
+    }
+
+    if (prodRes.error) {
+        console.error('Products load failed:', prodRes.error);
+        showPosToast('Products error: ' + prodRes.error.message);
     }
 
     products = prodRes.data || [];
