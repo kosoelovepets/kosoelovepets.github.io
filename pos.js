@@ -1,6 +1,7 @@
 // ==========================================
-// KO SOE LOVE PETS v8.5 — POS TERMINAL ENGINE
+// KO SOE LOVE PETS v8.6-p3 — POS TERMINAL ENGINE
 // Supports Pyidaungsu Myanmar Unicode + EN/MM Language Switcher
+// Includes Phase 2 (Shifts & Drawer) + Phase 3 (Suppliers & POs)
 // ==========================================
 const SUPABASE_URL = 'https://moggsrqzhygvavsdcanh.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1vZ2dzcnF6aHlndmF2c2RjYW5oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0NzE0NzYsImV4cCI6MjExMDA0NzQ3Nn0.l8Et78xU1eo6f7UND-0ONHPPJfM_oJ-qEMyKUAZoPIU';
@@ -28,9 +29,14 @@ let expiryWarnDays1 = 30;
 let expiryWarnDays2 = 60;
 let pendingSaleIdemKey = null;
 let pendingRestockIdemKey = null;
+let pendingPoReceiveIdemKey = null;
 let currentShift = null;
 let currentShiftSummary = null;
 let shiftsHistory = [];
+
+// Phase 3 State
+let suppliersList = [];
+let purchaseOrdersList = [];
 
 function makeIdempotencyKey(prefix) {
     if (window.crypto && typeof window.crypto.randomUUID === 'function') {
@@ -154,7 +160,32 @@ const posTranslations = {
         lbl_close_note: "Closing Note (Optional)",
         btn_close_shift: "Close Shift & Save Count",
         shift_moves_heading: "Current Shift Drawer Movements",
-        shift_history_heading: "Recent Shift History"
+        shift_history_heading: "Recent Shift History",
+        tab_suppliers: "Suppliers & POs",
+        kpi_sup_active: "Active Suppliers",
+        kpi_po_open: "Open POs (Draft / Ordered)",
+        kpi_po_received: "Received POs",
+        kpi_po_landed: "Open PO Value (MMK)",
+        po_heading: "Purchase Orders",
+        po_sub: "Create supplier orders, track landed cost, and receive stock atomically.",
+        btn_refresh: "Refresh",
+        btn_new_po: "New PO",
+        th_po_no: "PO #",
+        th_supplier: "Supplier",
+        th_subtotal: "Subtotal",
+        th_freight: "Freight / Fees",
+        th_landed_total: "Total Landed",
+        th_expected: "Expected",
+        sup_heading: "Suppliers Directory",
+        btn_add_supplier: "Add Supplier",
+        th_code: "Code",
+        th_phone: "Phone",
+        th_lead_time: "Lead (Days)",
+        lbl_sup_active: "Active Supplier",
+        btn_save_supplier: "Save Supplier",
+        btn_create_po: "Create Purchase Order",
+        modal_receive_po: "Receive Purchase Order (GRN)",
+        btn_confirm_receive: "Confirm Receive & Add Stock"
     },
     mm: {
         pos_title: "ကိုစိုး Love Pets POS စနစ်",
@@ -261,7 +292,32 @@ const posTranslations = {
         lbl_close_note: "ပိတ်သိမ်းမှတ်ချက် (မထည့်လည်းရသည်)",
         btn_close_shift: "Shift ပိတ်ပြီး သိမ်းမည်",
         shift_moves_heading: "လက်ရှိ Shift ငွေအဝင်/အထွက်",
-        shift_history_heading: "ယခင် Shift မှတ်တမ်းများ"
+        shift_history_heading: "ယခင် Shift မှတ်တမ်းများ",
+        tab_suppliers: "ပေးသွင်းသူနှင့် မှာယူမှုများ",
+        kpi_sup_active: "ပေးသွင်းသူအရေအတွက်",
+        kpi_po_open: "မပြီးသေးသော PO များ",
+        kpi_po_received: "လက်ခံပြီး PO များ",
+        kpi_po_landed: "Open PO တန်ဖိုး (MMK)",
+        po_heading: "အမှာစာများ (Purchase Orders)",
+        po_sub: "ပေးသွင်းသူအမှာစာဖွင့်ခြင်း၊ သယ်ယူခပေါင်းခြင်းနှင့် ပစ္စည်းလက်ခံခြင်း။",
+        btn_refresh: "ပြန်လည်ရယူ",
+        btn_new_po: "PO အသစ်",
+        th_po_no: "PO နံပါတ်",
+        th_supplier: "ပေးသွင်းသူ",
+        th_subtotal: "ကုန်ကျသင့်ငွေ",
+        th_freight: "သယ်ယူခ / အခြားစရိတ်",
+        th_landed_total: "စုစုပေါင်းတန်ဖိုး",
+        th_expected: "ရောက်မည့်ရက်",
+        sup_heading: "ပေးသွင်းသူစာရင်း",
+        btn_add_supplier: "ပေးသွင်းသူအသစ်",
+        th_code: "ကုဒ်",
+        th_phone: "ဖုန်း",
+        th_lead_time: "ကြာချိန် (ရက်)",
+        lbl_sup_active: "အသုံးပြုနေဆဲ",
+        btn_save_supplier: "သိမ်းဆည်းမည်",
+        btn_create_po: "PO ဖွင့်မည်",
+        modal_receive_po: "ပစ္စည်းလက်ခံရန် (GRN)",
+        btn_confirm_receive: "လက်ခံပြီး လက်ကျန်ထည့်မည်"
     }
 };
 
@@ -295,6 +351,11 @@ function switchPosLanguage() {
     const histView = document.getElementById('posHistoryView');
     if (histView && !histView.classList.contains('hidden')) {
         fetchPosSalesHistory();
+    }
+    const supView = document.getElementById('posSuppliersView');
+    if (supView && !supView.classList.contains('hidden')) {
+        renderSuppliersTable();
+        renderPurchaseOrdersTable();
     }
 }
 
@@ -439,6 +500,8 @@ async function activatePosWorkspace() {
     document.getElementById('navHistoryBtn').classList.toggle('hidden', !hasPosPerm('pos.history'));
     const navShiftsBtn = document.getElementById('navShiftsBtn');
     if (navShiftsBtn) navShiftsBtn.classList.toggle('hidden', !hasPosPerm('pos.shift') && !hasPosPerm('pos.sell') && !hasPosPerm('pos.history'));
+    const navSuppliersBtn = document.getElementById('navSuppliersBtn');
+    if (navSuppliersBtn) navSuppliersBtn.classList.toggle('hidden', !hasPosPerm('pos.restock') && !hasPosPerm('pos.po') && !hasPosPerm('pos.history'));
     const shiftChip = document.getElementById('posShiftChip');
     if (shiftChip) shiftChip.classList.remove('hidden');
 
@@ -447,6 +510,9 @@ async function activatePosWorkspace() {
     resetPosInactivityTimer();
 
     await loadActiveShift();
+    if (hasPosPerm('pos.restock') || hasPosPerm('pos.po') || hasPosPerm('pos.history')) {
+        loadSuppliersAndPos();
+    }
     if (hasPosPerm('pos.sell')) {
         switchPosTab('register');
     } else if (hasPosPerm('pos.restock')) {
@@ -457,7 +523,7 @@ async function activatePosWorkspace() {
 }
 
 function switchPosTab(tab) {
-    ['navRegisterBtn', 'navRestockBtn', 'navHistoryBtn', 'navShiftsBtn'].forEach(id => {
+    ['navRegisterBtn', 'navRestockBtn', 'navHistoryBtn', 'navShiftsBtn', 'navSuppliersBtn'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.remove('active');
     });
@@ -466,6 +532,8 @@ function switchPosTab(tab) {
     document.getElementById('posHistoryView').classList.add('hidden');
     const sv = document.getElementById('posShiftsView');
     if (sv) sv.classList.add('hidden');
+    const supv = document.getElementById('posSuppliersView');
+    if (supv) supv.classList.add('hidden');
     const mrb = document.getElementById('mobileReceiptBar');
     if (mrb) mrb.classList.toggle('hidden', tab !== 'register');
 
@@ -485,10 +553,14 @@ function switchPosTab(tab) {
     } else if (tab === 'shifts') {
         const btn = document.getElementById('navShiftsBtn');
         if (btn) btn.classList.add('active');
-        const sv = document.getElementById('posShiftsView');
         if (sv) sv.classList.remove('hidden');
         loadActiveShift();
         fetchShiftsHistory();
+    } else if (tab === 'suppliers') {
+        const btn = document.getElementById('navSuppliersBtn');
+        if (btn) btn.classList.add('active');
+        if (supv) supv.classList.remove('hidden');
+        loadSuppliersAndPos();
     }
 }
 
@@ -504,7 +576,7 @@ async function refreshPosData() {
             .single(),
         supabaseClient
             .from('products')
-            .select('id, created_at, type, category, name, price, exp, img, specs, is_available, updated_by, updated_at, sku, is_deleted, deleted_by, deleted_at, barcode, show_in_pos, base_unit_name')
+            .select('id, created_at, type, category, name, price, cost_price, exp, img, specs, is_available, updated_by, updated_at, sku, is_deleted, deleted_by, deleted_at, barcode, show_in_pos, base_unit_name')
             .order('sku', { ascending: true }),
         supabaseClient.from('product_stock').select('*')
     ]);
@@ -751,7 +823,6 @@ function renderPosCart() {
     recalcPosTotals();
 }
 
-
 function toggleMobileReceiptDrawer(open) {
     const panel = document.querySelector('.pos-cart-panel');
     if (!panel) return;
@@ -801,7 +872,6 @@ async function completePosSale() {
     const customerNote = document.getElementById('posCustomerNote').value.trim();
     const discount = Math.max(0, parseInt(document.getElementById('posDiscountInput').value) || 0);
     const cashRaw = document.getElementById('posCashTendered').value.trim();
-    // Blank or 0 means exact cash received
     const cashTendered = (paymentMethod === 'CASH' && cashRaw !== '' && parseInt(cashRaw) > 0) ? parseInt(cashRaw) : null;
 
     const btn = document.getElementById('posCompleteSaleBtn');
@@ -1257,7 +1327,6 @@ function exportSalesCsv() {
     downloadCsvFile(`KoSoeLovePets_Sales_${new Date().toISOString().slice(0,10)}.csv`, rows);
 }
 
-
 // ==========================================
 // 8. 7-MINUTE INACTIVITY AUTO-SIGNOUT & BROWSER CLOSURE HANDLER
 // ==========================================
@@ -1292,7 +1361,6 @@ function resetPosInactivityTimer() {
     window.addEventListener(evt, resetPosInactivityTimer, { passive: true });
 });
 
-// Mark internal navigation to index.html so switching between POS & Storefront does not log out
 document.addEventListener('click', (e) => {
     const link = e.target.closest('a[href="index.html"]');
     if (link) {
@@ -1301,7 +1369,6 @@ document.addEventListener('click', (e) => {
     }
 });
 
-// Track active tabs for this session so closing one tab does not kill another active tab
 const POS_TAB_ID = 'tab_' + Math.random().toString(36).slice(2);
 function registerPosTabPresence() {
     if (!staffToken) return;
@@ -1326,7 +1393,7 @@ function unregisterPosTabPresence() {
 setInterval(registerPosTabPresence, 15000);
 registerPosTabPresence();
 
-window.addEventListener('pagehide', (e) => {
+window.addEventListener('pagehide', () => {
     if (!currentUser || !staffToken || isInternalPosNavigation) return;
     const navTs = Number(sessionStorage.getItem('kosoepets_nav_switch') || 0);
     if (Date.now() - navTs < 3000) return;
@@ -1348,7 +1415,6 @@ window.addEventListener('pagehide', (e) => {
         });
     } catch (_) {}
 });
-
 
 // ==========================================
 // 9. PHASE 2: REGISTER SHIFTS & CASH DRAWER
@@ -1670,6 +1736,432 @@ function printShiftZReport(sum) {
                 <div class="row bold"><span>Variance:</span><span>${Number(s.variance) > 0 ? '+' : ''}${fmt(s.variance)}</span></div>
             ` : ''}
             ${s.close_note ? `<div class="divider"></div><div>Note: ${escapeHtml(s.close_note)}</div>` : ''}
+            <script>window.onload = function() { setTimeout(function(){ window.print(); }, 300); };<\/script>
+        </body>
+        </html>
+    `);
+    win.document.close();
+}
+
+// ==========================================
+// 10. PHASE 3: SUPPLIERS & PURCHASE ORDERS
+// ==========================================
+async function loadSuppliersAndPos() {
+    if (!supabaseClient || !currentUser) return;
+    const { data, error } = await supabaseClient.rpc('rpc_list_suppliers_and_pos');
+    if (error) {
+        console.error('rpc_list_suppliers_and_pos error:', error);
+        showPosToast('Failed to load suppliers & POs.');
+        return;
+    }
+
+    suppliersList = (data && Array.isArray(data.suppliers)) ? data.suppliers : [];
+    purchaseOrdersList = (data && Array.isArray(data.purchase_orders))
+        ? data.purchase_orders
+        : ((data && Array.isArray(data.pos)) ? data.pos : []);
+
+    const activeSupCount = suppliersList.filter(s => s.is_active !== false).length;
+    const openPos = purchaseOrdersList.filter(p => ['DRAFT', 'ORDERED'].includes(String(p.status || '').toUpperCase()));
+    const receivedPos = purchaseOrdersList.filter(p => String(p.status || '').toUpperCase() === 'RECEIVED');
+    const openPoValue = openPos.reduce((sum, p) => sum + Number(p.total_landed_cost || p.subtotal || 0), 0);
+
+    const kSup = document.getElementById('kpiActiveSuppliers');
+    const kOpen = document.getElementById('kpiOpenPos');
+    const kRecv = document.getElementById('kpiReceivedPos');
+    const kVal = document.getElementById('kpiOpenPoValue');
+    if (kSup) kSup.innerText = activeSupCount;
+    if (kOpen) kOpen.innerText = openPos.length;
+    if (kRecv) kRecv.innerText = receivedPos.length;
+    if (kVal) kVal.innerText = `${openPoValue.toLocaleString()} MMK`;
+
+    const badge = document.getElementById('navOpenPoBadge');
+    if (badge) {
+        badge.innerText = openPos.length;
+        badge.classList.toggle('hidden', openPos.length === 0);
+    }
+
+    renderSuppliersTable();
+    renderPurchaseOrdersTable();
+}
+
+function renderSuppliersTable() {
+    const tbody = document.getElementById('posSuppliersTableBody');
+    if (!tbody) return;
+    const q = (document.getElementById('supSearchInput')?.value || '').toLowerCase().trim();
+
+    const rows = suppliersList.filter(s => {
+        if (!q) return true;
+        return (
+            (s.name && s.name.toLowerCase().includes(q)) ||
+            (s.supplier_code && s.supplier_code.toLowerCase().includes(q)) ||
+            (s.phone && s.phone.toLowerCase().includes(q)) ||
+            (s.email && s.email.toLowerCase().includes(q))
+        );
+    });
+
+    if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#64748b;">No suppliers found.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = rows.map(s => {
+        const active = s.is_active !== false;
+        return `
+            <tr>
+                <td><code>${escapeHtml(s.supplier_code || '-')}</code></td>
+                <td><strong>${escapeHtml(s.name)}</strong>${s.address ? `<br><small style="color:#64748b;">${escapeHtml(s.address)}</small>` : ''}</td>
+                <td>${escapeHtml(s.phone || '—')}</td>
+                <td>${escapeHtml(s.email || '—')}</td>
+                <td>${s.lead_time_days ?? '—'}</td>
+                <td><span class="stock-badge ${active ? 'in' : 'out'}">${active ? 'Active' : 'Inactive'}</span></td>
+                <td>
+                    <button type="button" class="btn-sm" onclick="openSupplierModal('${escapeHtml(s.id)}')"><i class="fa fa-pen"></i> Edit</button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function openSupplierModal(supplierId) {
+    const sup = supplierId ? suppliersList.find(s => String(s.id) === String(supplierId)) : null;
+    document.getElementById('supplierModalTitle').innerText = sup ? `Edit Supplier (${sup.supplier_code || ''})` : tPos('btn_add_supplier');
+    document.getElementById('supIdInput').value = sup ? sup.id : '';
+    document.getElementById('supNameInput').value = sup ? (sup.name || '') : '';
+    document.getElementById('supPhoneInput').value = sup ? (sup.phone || '') : '';
+    document.getElementById('supEmailInput').value = sup ? (sup.email || '') : '';
+    document.getElementById('supAddressInput').value = sup ? (sup.address || '') : '';
+    document.getElementById('supLeadTimeInput').value = (sup && sup.lead_time_days !== null && sup.lead_time_days !== undefined) ? sup.lead_time_days : 3;
+    document.getElementById('supNotesInput').value = sup ? (sup.notes || '') : '';
+    document.getElementById('supActiveInput').checked = sup ? (sup.is_active !== false) : true;
+    document.getElementById('supplierModal').classList.add('open');
+}
+
+function closeSupplierModal() {
+    document.getElementById('supplierModal').classList.remove('open');
+}
+
+async function saveSupplierRecord() {
+    const id = document.getElementById('supIdInput').value.trim() || null;
+    const name = document.getElementById('supNameInput').value.trim();
+    if (!name) {
+        alert('Supplier name is required.');
+        return;
+    }
+    const leadRaw = document.getElementById('supLeadTimeInput').value.trim();
+    const btn = document.getElementById('saveSupplierBtn');
+    btn.disabled = true;
+    try {
+        const { data, error } = await supabaseClient.rpc('rpc_save_supplier', {
+            p_id: id,
+            p_name: name,
+            p_phone: document.getElementById('supPhoneInput').value.trim() || null,
+            p_email: document.getElementById('supEmailInput').value.trim() || null,
+            p_address: document.getElementById('supAddressInput').value.trim() || null,
+            p_lead_time_days: leadRaw !== '' ? parseInt(leadRaw, 10) : null,
+            p_notes: document.getElementById('supNotesInput').value.trim() || null,
+            p_is_active: document.getElementById('supActiveInput').checked
+        });
+        if (error || (data && data.success === false)) {
+            alert('Save supplier failed: ' + ((data && data.error) ? data.error : (error ? error.message : 'Error')));
+            return;
+        }
+        closeSupplierModal();
+        showPosToast(id ? 'Supplier updated!' : 'Supplier added!');
+        await loadSuppliersAndPos();
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+function renderPurchaseOrdersTable() {
+    const tbody = document.getElementById('posPurchaseOrdersTableBody');
+    if (!tbody) return;
+    const filter = (document.getElementById('poFilterStatus')?.value || 'ALL').toUpperCase();
+
+    const rows = filter === 'ALL'
+        ? purchaseOrdersList
+        : purchaseOrdersList.filter(p => String(p.status || '').toUpperCase() === filter);
+
+    if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#64748b;">No purchase orders found.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = rows.map(po => {
+        const st = String(po.status || '').toUpperCase();
+        const badgeCls = st === 'RECEIVED' ? 'in' : (st === 'CANCELLED' ? 'out' : 'low');
+        const fees = Number(po.freight_cost || 0) + Number(po.other_fees || 0);
+        const totalLanded = Number(po.total_landed_cost || (Number(po.subtotal || 0) + fees));
+        return `
+            <tr>
+                <td><code><strong>${escapeHtml(po.po_no || po.id)}</strong></code></td>
+                <td>${escapeHtml(po.supplier_name || '—')}</td>
+                <td><span class="stock-badge ${badgeCls}">${escapeHtml(st)}</span></td>
+                <td>${Number(po.subtotal || 0).toLocaleString()} MMK</td>
+                <td>${fees.toLocaleString()} MMK</td>
+                <td><strong>${totalLanded.toLocaleString()} MMK</strong></td>
+                <td><small>${escapeHtml(po.expected_date || '—')}</small></td>
+                <td>
+                    <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                        ${st === 'DRAFT' ? `<button type="button" class="btn-sm" onclick="changePoStatus('${escapeHtml(po.id)}', 'ORDERED')">Order</button>` : ''}
+                        ${['DRAFT', 'ORDERED'].includes(st) ? `<button type="button" class="btn-sm primary" onclick="openPoReceiveModal('${escapeHtml(po.id)}')">Receive</button>` : ''}
+                        ${['DRAFT', 'ORDERED'].includes(st) ? `<button type="button" class="btn-sm danger" onclick="changePoStatus('${escapeHtml(po.id)}', 'CANCELLED')">Cancel</button>` : ''}
+                        <button type="button" class="btn-sm" onclick="printPoSlipById('${escapeHtml(po.id)}')"><i class="fa fa-print"></i> ${tPos('btn_print')}</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function openPoCreateModal() {
+    const activeSups = suppliersList.filter(s => s.is_active !== false);
+    if (activeSups.length === 0) {
+        alert('Please add at least one active supplier first.');
+        return;
+    }
+    const sel = document.getElementById('poSupplierSelect');
+    sel.innerHTML = activeSups.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.supplier_code || '')} ${escapeHtml(s.name)}</option>`).join('');
+    document.getElementById('poExpectedDateInput').value = '';
+    document.getElementById('poFreightInput').value = 0;
+    document.getElementById('poOtherFeesInput').value = 0;
+    document.getElementById('poNoteInput').value = '';
+    document.getElementById('poDraftLinesWrap').innerHTML = '';
+    addPoDraftLine();
+    recalcPoDraftTotal();
+    document.getElementById('poCreateModal').classList.add('open');
+}
+
+function closePoCreateModal() {
+    document.getElementById('poCreateModal').classList.remove('open');
+}
+
+function addPoDraftLine() {
+    const wrap = document.getElementById('poDraftLinesWrap');
+    if (!wrap) return;
+    const activeProducts = products.filter(p => !p.is_deleted);
+    const row = document.createElement('div');
+    row.className = 'po-draft-line';
+    row.style.cssText = 'display:grid; grid-template-columns:2fr 0.8fr 0.8fr 1fr auto; gap:6px; margin-bottom:6px; align-items:center;';
+
+    const opts = activeProducts.map(p =>
+        `<option value="${p.id}" data-sku="${escapeHtml(p.sku || '')}" data-name="${escapeHtml(p.name)}" data-unit="${escapeHtml(p.base_unit_name || 'pcs')}" data-cost="${Number(p.cost_price || 0)}">${escapeHtml(p.sku || '')} — ${escapeHtml(p.name)}</option>`
+    ).join('');
+
+    row.innerHTML = `
+        <select class="po-line-prod" style="padding:6px; border:1px solid #cbd5e1; border-radius:6px;">${opts}</select>
+        <input type="text" class="po-line-unit" placeholder="Unit" value="pcs" style="padding:6px; border:1px solid #cbd5e1; border-radius:6px;">
+        <input type="number" class="po-line-qty" min="1" step="any" value="1" oninput="recalcPoDraftTotal()" style="padding:6px; border:1px solid #cbd5e1; border-radius:6px;">
+        <input type="number" class="po-line-cost" min="0" step="any" value="0" oninput="recalcPoDraftTotal()" style="padding:6px; border:1px solid #cbd5e1; border-radius:6px;">
+        <button type="button" class="btn-sm danger" onclick="this.parentElement.remove(); recalcPoDraftTotal();">&times;</button>
+    `;
+
+    const sel = row.querySelector('.po-line-prod');
+    const syncDefaults = () => {
+        const opt = sel.options[sel.selectedIndex];
+        if (!opt) return;
+        row.querySelector('.po-line-unit').value = opt.getAttribute('data-unit') || 'pcs';
+        row.querySelector('.po-line-cost').value = opt.getAttribute('data-cost') || 0;
+        recalcPoDraftTotal();
+    };
+    sel.addEventListener('change', syncDefaults);
+    wrap.appendChild(row);
+    syncDefaults();
+}
+
+function recalcPoDraftTotal() {
+    let subtotal = 0;
+    document.querySelectorAll('#poDraftLinesWrap .po-draft-line').forEach(row => {
+        const qty = Number(row.querySelector('.po-line-qty').value || 0);
+        const cost = Number(row.querySelector('.po-line-cost').value || 0);
+        subtotal += qty * cost;
+    });
+    const freight = Number(document.getElementById('poFreightInput')?.value || 0);
+    const otherFees = Number(document.getElementById('poOtherFeesInput')?.value || 0);
+    const subEl = document.getElementById('poDraftSubtotal');
+    const grandEl = document.getElementById('poDraftGrandTotal');
+    if (subEl) subEl.innerText = `${subtotal.toLocaleString()} MMK`;
+    if (grandEl) grandEl.innerText = `${(subtotal + freight + otherFees).toLocaleString()} MMK`;
+}
+
+async function submitCreatePurchaseOrder() {
+    const supplierId = document.getElementById('poSupplierSelect').value;
+    if (!supplierId) {
+        alert('Please select a supplier.');
+        return;
+    }
+
+    const items = [];
+    document.querySelectorAll('#poDraftLinesWrap .po-draft-line').forEach(row => {
+        const sel = row.querySelector('.po-line-prod');
+        const opt = sel.options[sel.selectedIndex];
+        const qty = Number(row.querySelector('.po-line-qty').value || 0);
+        const cost = Number(row.querySelector('.po-line-cost').value || 0);
+        if (sel.value && qty > 0) {
+            items.push({
+                product_id: Number(sel.value),
+                product_sku: opt ? opt.getAttribute('data-sku') : '',
+                product_name: opt ? opt.getAttribute('data-name') : '',
+                unit_name: row.querySelector('.po-line-unit').value.trim() || 'pcs',
+                multiplier_to_base: 1,
+                ordered_qty: qty,
+                unit_cost: cost
+            });
+        }
+    });
+
+    if (items.length === 0) {
+        alert('Please add at least one item with quantity greater than 0.');
+        return;
+    }
+
+    const payload = {
+        supplier_id: supplierId,
+        expected_date: document.getElementById('poExpectedDateInput').value || null,
+        freight_cost: Number(document.getElementById('poFreightInput').value || 0),
+        other_fees: Number(document.getElementById('poOtherFeesInput').value || 0),
+        note: document.getElementById('poNoteInput').value.trim() || null,
+        items
+    };
+
+    const btn = document.getElementById('createPoBtn');
+    btn.disabled = true;
+    try {
+        const { data, error } = await supabaseClient.rpc('rpc_create_purchase_order', { p_payload: payload });
+        if (error || (data && data.success === false)) {
+            alert('Create PO failed: ' + ((data && data.error) ? data.error : (error ? error.message : 'Error')));
+            return;
+        }
+        closePoCreateModal();
+        showPosToast('Purchase order created!');
+        await loadSuppliersAndPos();
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function changePoStatus(poId, newStatus) {
+    const note = prompt(`Optional note for changing status to ${newStatus}:`) || null;
+    const { data, error } = await supabaseClient.rpc('rpc_update_po_status', {
+        p_po_id: poId,
+        p_new_status: newStatus,
+        p_note: note,
+        p_user_agent: navigator.userAgent
+    });
+    if (error || (data && data.success === false)) {
+        alert('Status update failed: ' + ((data && data.error) ? data.error : (error ? error.message : 'Error')));
+        return;
+    }
+    showPosToast(`PO status updated to ${newStatus}.`);
+    await loadSuppliersAndPos();
+}
+
+function openPoReceiveModal(poId) {
+    const po = purchaseOrdersList.find(p => String(p.id) === String(poId));
+    if (!po) return;
+    pendingPoReceiveIdemKey = null;
+    document.getElementById('receivePoIdInput').value = po.id;
+    document.getElementById('receivePoLabel').innerText = `${po.po_no || po.id} — ${po.supplier_name || ''}`;
+    document.getElementById('receivePoFreightInput').value = Number(po.freight_cost || 0);
+    document.getElementById('receivePoOtherFeesInput').value = Number(po.other_fees || 0);
+    document.getElementById('receivePoNoteInput').value = '';
+    document.getElementById('receivePoUpdateCostInput').checked = true;
+    document.getElementById('poReceiveModal').classList.add('open');
+}
+
+function closePoReceiveModal() {
+    document.getElementById('poReceiveModal').classList.remove('open');
+}
+
+async function submitReceivePurchaseOrder() {
+    const poId = document.getElementById('receivePoIdInput').value;
+    if (!poId) return;
+    const freight = Number(document.getElementById('receivePoFreightInput').value || 0);
+    const otherFees = Number(document.getElementById('receivePoOtherFeesInput').value || 0);
+    const updateCost = document.getElementById('receivePoUpdateCostInput').checked;
+    const note = document.getElementById('receivePoNoteInput').value.trim() || null;
+
+    if (!pendingPoReceiveIdemKey) pendingPoReceiveIdemKey = makeIdempotencyKey('grn');
+    const btn = document.getElementById('confirmReceivePoBtn');
+    btn.disabled = true;
+    try {
+        const { data, error } = await supabaseClient.rpc('rpc_receive_purchase_order', {
+            p_po_id: poId,
+            p_freight_cost: freight,
+            p_other_fees: otherFees,
+            p_update_product_cost: updateCost,
+            p_note: note,
+            p_idempotency_key: pendingPoReceiveIdemKey,
+            p_user_agent: navigator.userAgent
+        });
+        if (error || (data && data.success === false)) {
+            if (data && data.success === false) pendingPoReceiveIdemKey = null;
+            alert('Receive PO failed: ' + ((data && data.error) ? data.error : (error ? error.message : 'Error')));
+            return;
+        }
+        pendingPoReceiveIdemKey = null;
+        closePoReceiveModal();
+        showPosToast('PO received & stock updated!');
+        await refreshPosData();
+        await loadSuppliersAndPos();
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+function printPoSlipById(poId) {
+    const po = purchaseOrdersList.find(p => String(p.id) === String(poId));
+    if (!po) return;
+    const win = window.open('', '_blank', 'width=440,height=760');
+    if (!win) {
+        alert('Please allow pop-ups in your browser to print the PO / GRN slip.');
+        return;
+    }
+    const items = Array.isArray(po.items) ? po.items : [];
+    const rowsHtml = items.map(i => `
+        <tr>
+            <td>${escapeHtml(i.product_name || i.product_sku || i.product_id)}<br><small style="color:#666;">${escapeHtml(i.ordered_qty)} ${escapeHtml(i.unit_name || '')} @ ${Number(i.landed_unit_cost || i.unit_cost || 0).toLocaleString()}</small></td>
+            <td style="text-align:right; font-weight:700;">${Number(i.line_subtotal || (Number(i.ordered_qty || 0) * Number(i.unit_cost || 0))).toLocaleString()}</td>
+        </tr>
+    `).join('');
+
+    win.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <title>${escapeHtml(po.po_no || 'PO')}</title>
+            <style>
+                body { font-family: 'Pyidaungsu', 'Padauk', sans-serif; width: 300px; margin: 0 auto; padding: 14px; color: #111; font-size: 13px; line-height: 1.5; }
+                .center { text-align: center; }
+                .divider { border-top: 1px dashed #333; margin: 8px 0; }
+                table { width: 100%; border-collapse: collapse; }
+                td { padding: 4px 0; vertical-align: top; }
+                .row { display: flex; justify-content: space-between; padding: 2px 0; }
+                .bold { font-weight: 800; }
+                @media print { body { width: 100%; padding: 0; } }
+            </style>
+        </head>
+        <body>
+            <div class="center">
+                <strong style="font-size:16px;">${escapeHtml(shopProfile.shop_name || 'Ko Soe Love Pets')}</strong><br>
+                <strong>${po.status === 'RECEIVED' ? 'GOODS RECEIPT NOTE (GRN)' : 'PURCHASE ORDER'}</strong><br>
+                ${escapeHtml(po.po_no || po.id)} (${escapeHtml(po.status)})
+            </div>
+            <div class="divider"></div>
+            <div>
+                Supplier: ${escapeHtml(po.supplier_name || '-')}<br>
+                Expected: ${escapeHtml(po.expected_date || '-')}<br>
+                ${po.received_at ? `Received: ${new Date(po.received_at).toLocaleString()}<br>` : ''}
+                ${po.note ? `Note: ${escapeHtml(po.note)}` : ''}
+            </div>
+            <div class="divider"></div>
+            <table><tbody>${rowsHtml || '<tr><td colspan="2">No line items returned.</td></tr>'}</tbody></table>
+            <div class="divider"></div>
+            <div class="row"><span>Subtotal:</span><span>${Number(po.subtotal || 0).toLocaleString()} MMK</span></div>
+            <div class="row"><span>Freight:</span><span>${Number(po.freight_cost || 0).toLocaleString()} MMK</span></div>
+            <div class="row"><span>Other Fees:</span><span>${Number(po.other_fees || 0).toLocaleString()} MMK</span></div>
+            <div class="row bold"><span>Total Landed:</span><span>${Number(po.total_landed_cost || po.subtotal || 0).toLocaleString()} MMK</span></div>
             <script>window.onload = function() { setTimeout(function(){ window.print(); }, 300); };<\/script>
         </body>
         </html>
