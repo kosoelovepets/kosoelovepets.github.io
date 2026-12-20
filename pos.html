@@ -53,6 +53,10 @@
             <button type="button" class="pos-tab-btn hidden" id="navShiftsBtn" onclick="switchPosTab('shifts')">
                 <i class="fa fa-wallet"></i> <span data-i18n="tab_shifts">Shifts &amp; Drawer</span>
             </button>
+            <button type="button" class="pos-tab-btn hidden" id="navSuppliersBtn" onclick="switchPosTab('suppliers')">
+                <i class="fa fa-truck-field"></i> <span data-i18n="tab_suppliers">Suppliers &amp; POs</span>
+                <span id="navOpenPoBadge" class="hidden" style="background:#fef3c7; color:#92400e; font-size:11px; font-weight:800; padding:1px 6px; border-radius:999px; margin-left:4px;">0</span>
+            </button>
         </nav>
 
         <div class="pos-user-actions">
@@ -448,6 +452,85 @@
         </div>
     </section>
 
+    <!-- TAB 5: SUPPLIERS & PURCHASE ORDERS (Phase 3) -->
+    <section class="pos-subview hidden" id="posSuppliersView">
+        <div class="kpi-strip">
+            <div class="kpi-box"><small data-i18n="kpi_sup_active">Active Suppliers</small><div id="kpiActiveSuppliers">0</div></div>
+            <div class="kpi-box"><small data-i18n="kpi_po_open">Open POs (Draft / Ordered)</small><div id="kpiOpenPos" style="color:#d97706;">0</div></div>
+            <div class="kpi-box"><small data-i18n="kpi_po_received">Received POs</small><div id="kpiReceivedPos" style="color:#16a34a;">0</div></div>
+            <div class="kpi-box"><small data-i18n="kpi_po_landed">Open PO Value (MMK)</small><div id="kpiOpenPoValue">0 MMK</div></div>
+        </div>
+
+        <!-- Purchase Orders Panel -->
+        <div class="pos-panel-card" style="margin-bottom:16px;">
+            <div class="subview-header" style="flex-wrap:wrap; gap:10px;">
+                <div>
+                    <h2><i class="fa fa-file-invoice-dollar"></i> <span data-i18n="po_heading">Purchase Orders</span></h2>
+                    <p style="color:#64748b; font-size:14px;" data-i18n="po_sub">Create supplier orders, track landed cost, and receive stock atomically.</p>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <select id="poFilterStatus" onchange="renderPurchaseOrdersTable()" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px;">
+                        <option value="ALL">All Statuses</option>
+                        <option value="DRAFT">DRAFT</option>
+                        <option value="ORDERED">ORDERED</option>
+                        <option value="RECEIVED">RECEIVED</option>
+                        <option value="CANCELLED">CANCELLED</option>
+                    </select>
+                    <button type="button" class="btn-sm" onclick="loadSuppliersAndPos()"><i class="fa fa-sync-alt"></i> <span data-i18n="btn_refresh">Refresh</span></button>
+                    <button type="button" class="btn-sm primary" onclick="openPoCreateModal()"><i class="fa fa-plus-circle"></i> <span data-i18n="btn_new_po">New PO</span></button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="pos-table">
+                    <thead>
+                        <tr>
+                            <th data-i18n="th_po_no">PO #</th>
+                            <th data-i18n="th_supplier">Supplier</th>
+                            <th data-i18n="th_status">Status</th>
+                            <th data-i18n="th_subtotal">Subtotal</th>
+                            <th data-i18n="th_freight">Freight / Fees</th>
+                            <th data-i18n="th_landed_total">Total Landed</th>
+                            <th data-i18n="th_expected">Expected</th>
+                            <th data-i18n="th_action">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="posPurchaseOrdersTableBody">
+                        <tr><td colspan="8" style="text-align:center; color:#64748b;">Loading purchase orders...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Suppliers Directory Panel -->
+        <div class="pos-panel-card">
+            <div class="subview-header" style="flex-wrap:wrap; gap:10px;">
+                <h3><i class="fa fa-truck-field"></i> <span data-i18n="sup_heading">Suppliers Directory</span></h3>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <input type="text" id="supSearchInput" oninput="renderSuppliersTable()" placeholder="Search supplier..." style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px;">
+                    <button type="button" class="btn-sm primary" onclick="openSupplierModal(null)"><i class="fa fa-plus-circle"></i> <span data-i18n="btn_add_supplier">Add Supplier</span></button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="pos-table">
+                    <thead>
+                        <tr>
+                            <th data-i18n="th_code">Code</th>
+                            <th data-i18n="th_supplier">Supplier Name</th>
+                            <th data-i18n="th_phone">Phone</th>
+                            <th>Email</th>
+                            <th data-i18n="th_lead_time">Lead (Days)</th>
+                            <th data-i18n="th_status">Status</th>
+                            <th data-i18n="th_action">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="posSuppliersTableBody">
+                        <tr><td colspan="7" style="text-align:center; color:#64748b;">Loading suppliers...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
     <!-- RESTOCK / ADJUST MODAL -->
     <div class="pos-modal" id="restockModal" onclick="if(event.target===this) closeRestockModal()">
         <div class="pos-modal-box">
@@ -477,6 +560,124 @@
         </div>
     </div>
 
+    <!-- PHASE 3: SUPPLIER MODAL -->
+    <div class="pos-modal" id="supplierModal" onclick="if(event.target===this) closeSupplierModal()">
+        <div class="pos-modal-box">
+            <div class="pos-modal-header">
+                <h3 id="supplierModalTitle" data-i18n="btn_add_supplier">Add Supplier</h3>
+                <button type="button" class="btn-sm" onclick="closeSupplierModal()">&times;</button>
+            </div>
+            <input type="hidden" id="supIdInput">
+            <div class="field-group" style="margin-bottom:8px;">
+                <label data-i18n="th_supplier">Supplier Name *</label>
+                <input type="text" id="supNameInput" placeholder="e.g. Royal Canin Myanmar">
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+                <div class="field-group">
+                    <label data-i18n="th_phone">Phone</label>
+                    <input type="text" id="supPhoneInput" placeholder="09...">
+                </div>
+                <div class="field-group">
+                    <label data-i18n="th_lead_time">Lead Time (Days)</label>
+                    <input type="number" id="supLeadTimeInput" min="0" value="3">
+                </div>
+            </div>
+            <div class="field-group" style="margin-bottom:8px;">
+                <label>Email</label>
+                <input type="email" id="supEmailInput" placeholder="supplier@example.com">
+            </div>
+            <div class="field-group" style="margin-bottom:8px;">
+                <label>Address</label>
+                <input type="text" id="supAddressInput" placeholder="Township / Street">
+            </div>
+            <div class="field-group" style="margin-bottom:10px;">
+                <label>Notes</label>
+                <input type="text" id="supNotesInput" placeholder="Viber / payment terms / notes">
+            </div>
+            <label style="display:flex; align-items:center; gap:6px; margin-bottom:12px; font-weight:700; font-size:14px;">
+                <input type="checkbox" id="supActiveInput" checked>
+                <span data-i18n="lbl_sup_active">Active Supplier</span>
+            </label>
+            <button type="button" class="btn-checkout" id="saveSupplierBtn" onclick="saveSupplierRecord()" data-i18n="btn_save_supplier">Save Supplier</button>
+        </div>
+    </div>
+
+    <!-- PHASE 3: CREATE PURCHASE ORDER MODAL -->
+    <div class="pos-modal" id="poCreateModal" onclick="if(event.target===this) closePoCreateModal()">
+        <div class="pos-modal-box" style="max-width:740px; width:96%;">
+            <div class="pos-modal-header">
+                <h3 data-i18n="btn_new_po">New Purchase Order</h3>
+                <button type="button" class="btn-sm" onclick="closePoCreateModal()">&times;</button>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:8px; margin-bottom:10px;">
+                <div class="field-group">
+                    <label data-i18n="th_supplier">Supplier *</label>
+                    <select id="poSupplierSelect"></select>
+                </div>
+                <div class="field-group">
+                    <label data-i18n="th_expected">Expected Date</label>
+                    <input type="date" id="poExpectedDateInput">
+                </div>
+                <div class="field-group">
+                    <label>Freight Cost (MMK)</label>
+                    <input type="number" id="poFreightInput" min="0" value="0" oninput="recalcPoDraftTotal()">
+                </div>
+                <div class="field-group">
+                    <label>Other Fees (MMK)</label>
+                    <input type="number" id="poOtherFeesInput" min="0" value="0" oninput="recalcPoDraftTotal()">
+                </div>
+            </div>
+            <div class="field-group" style="margin-bottom:10px;">
+                <label>PO Note</label>
+                <input type="text" id="poNoteInput" placeholder="Optional order note / reference">
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <strong style="font-size:14px;">Order Items</strong>
+                <button type="button" class="btn-sm" onclick="addPoDraftLine()"><i class="fa fa-plus"></i> Add Item</button>
+            </div>
+            <div id="poDraftLinesWrap" style="max-height:240px; overflow-y:auto; margin-bottom:10px;"></div>
+
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:14px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                <span>Subtotal: <strong id="poDraftSubtotal">0 MMK</strong></span>
+                <span>Total Landed: <strong id="poDraftGrandTotal" style="color:#0f172a;">0 MMK</strong></span>
+            </div>
+
+            <button type="button" class="btn-checkout" id="createPoBtn" onclick="submitCreatePurchaseOrder()" data-i18n="btn_create_po">Create Purchase Order</button>
+        </div>
+    </div>
+
+    <!-- PHASE 3: RECEIVE PO (GRN) MODAL -->
+    <div class="pos-modal" id="poReceiveModal" onclick="if(event.target===this) closePoReceiveModal()">
+        <div class="pos-modal-box">
+            <div class="pos-modal-header">
+                <h3 data-i18n="modal_receive_po">Receive Purchase Order (GRN)</h3>
+                <button type="button" class="btn-sm" onclick="closePoReceiveModal()">&times;</button>
+            </div>
+            <input type="hidden" id="receivePoIdInput">
+            <p id="receivePoLabel" style="font-weight:700; margin-bottom:10px;"></p>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+                <div class="field-group">
+                    <label>Final Freight Cost (MMK)</label>
+                    <input type="number" id="receivePoFreightInput" min="0" value="0">
+                </div>
+                <div class="field-group">
+                    <label>Final Other Fees (MMK)</label>
+                    <input type="number" id="receivePoOtherFeesInput" min="0" value="0">
+                </div>
+            </div>
+            <div class="field-group" style="margin-bottom:10px;">
+                <label>GRN Note (Optional)</label>
+                <input type="text" id="receivePoNoteInput" placeholder="e.g. All items checked &amp; received">
+            </div>
+            <label style="display:flex; align-items:center; gap:6px; margin-bottom:12px; font-weight:700; font-size:13px;">
+                <input type="checkbox" id="receivePoUpdateCostInput" checked>
+                <span>Update product cost_price with landed unit cost</span>
+            </label>
+            <button type="button" class="btn-checkout" id="confirmReceivePoBtn" onclick="submitReceivePurchaseOrder()" data-i18n="btn_confirm_receive">Confirm Receive &amp; Add Stock</button>
+        </div>
+    </div>
 
     <!-- STICKY BOTTOM MOBILE RECEIPT BAR (Visible on Mobile <= 960px when Register is active) -->
     <div class="mobile-receipt-bar hidden" id="mobileReceiptBar" onclick="toggleMobileReceiptDrawer(true)">
@@ -494,6 +695,6 @@
     </div>
 
     <div class="toast-msg hidden" id="posToast"></div>
-    <script src="pos.js?v=8.6-p2"></script>
+    <script src="pos.js?v=8.6-p3"></script>
 </body>
 </html>
