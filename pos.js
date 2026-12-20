@@ -2010,6 +2010,7 @@ async function submitCreatePurchaseOrder() {
                 unit_name: row.querySelector('.po-line-unit').value.trim() || 'pcs',
                 multiplier_to_base: 1,
                 ordered_qty: qty,
+                qty: qty,
                 unit_cost: cost
             });
         }
