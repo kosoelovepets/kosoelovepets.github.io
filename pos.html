@@ -2078,5 +2078,163 @@
     setTimeout(injectMenuButton, 800);
 })();
 </script>
+<style id="hideDeletedPosPatch">
+    /* Hide soft-deleted products from POS Catalog & Restock by default */
+    body:not(.show-deleted-pos) #posProductGrid .pos-item-tile.pos-is-deleted-card,
+    body:not(.show-deleted-pos) #posRestockTableBody tr.pos-is-deleted-row {
+        display: none !important;
+    }
+
+    .pos-deleted-bar {
+        display: flex; align-items: center; justify-content: flex-end;
+        gap: 8px; margin: 0 0 8px; font-size: 12px; font-weight: 700; color: #64748b;
+    }
+    .pos-deleted-bar button {
+        height: 30px; padding: 0 10px; border-radius: 7px;
+        border: 1px solid #cbd5e1; background: #fff; color: #334155;
+        font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .pos-perm-del-btn {
+        margin-top: 6px; width: 100%; height: 28px;
+        border: none; border-radius: 6px;
+        background: #dc2626; color: #fff; font-size: 11.5px; font-weight: 800;
+        cursor: pointer;
+    }
+    .pos-perm-del-btn:hover { background: #b91c1c; }
+</style>
+
+<script id="hideDeletedPosScript">
+(function () {
+    function getUser() { return (typeof currentUser !== 'undefined' && currentUser) ? currentUser : null; }
+    function getSb() { return (typeof supabaseClient !== 'undefined' && supabaseClient) ? supabaseClient : null; }
+    function getProds() { return (typeof products !== 'undefined' && Array.isArray(products)) ? products : []; }
+
+    function isSuperAdmin() {
+        var u = getUser();
+        return Boolean(u && u.role === 'SUPER_ADMIN');
+    }
+
+    function ensureToggleBar() {
+        var grid = document.getElementById('posProductGrid');
+        if (!grid || document.getElementById('posDeletedToggleBar')) return;
+
+        var bar = document.createElement('div');
+        bar.id = 'posDeletedToggleBar';
+        bar.className = 'pos-deleted-bar';
+        bar.style.display = 'none';
+
+        var toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.id = 'posToggleDeletedBtn';
+        toggleBtn.textContent = 'Show Deleted (0)';
+        toggleBtn.addEventListener('click', function () {
+            document.body.classList.toggle('show-deleted-pos');
+            updateToggleLabel();
+        });
+
+        bar.appendChild(toggleBtn);
+        grid.parentNode.insertBefore(bar, grid);
+    }
+
+    function updateToggleLabel() {
+        var btn = document.getElementById('posToggleDeletedBtn');
+        var bar = document.getElementById('posDeletedToggleBar');
+        if (!btn || !bar) return;
+        var deletedCount = getProds().filter(function (p) { return Boolean(p.is_deleted); }).length;
+        if (!isSuperAdmin() || deletedCount === 0) {
+            bar.style.display = 'none';
+            document.body.classList.remove('show-deleted-pos');
+            return;
+        }
+        bar.style.display = 'flex';
+        var showing = document.body.classList.contains('show-deleted-pos');
+        btn.textContent = showing
+            ? 'Hide Deleted (' + deletedCount + ')'
+            : 'Show Deleted (' + deletedCount + ')';
+    }
+
+    async function permanentlyDeleteProduct(prod) {
+        if (!isSuperAdmin() || !prod) return;
+        var label = (prod.sku || 'NO-SKU') + ' — ' + prod.name;
+        if (!confirm('PERMANENTLY DELETE "' + label + '" from Supabase?\n\nThis cannot be undone. Existing SKUs will NOT be renumbered.')) return;
+
+        var sb = getSb();
+        if (!sb) return;
+        var res = await sb.rpc('rpc_super_admin_permanent_delete_product', {
+            p_product_id: Number(prod.id),
+            p_actor_role: getUser().role
+        });
+
+        if (res.error || !res.data || !res.data.success) {
+            alert('Delete blocked: ' + ((res.data && res.data.error) || (res.error ? res.error.message : 'RPC error')));
+            return;
+        }
+        if (typeof showPosToast === 'function') showPosToast('Permanently deleted: ' + label);
+        if (typeof refreshPosData === 'function') await refreshPosData();
+    }
+
+    function tagDeletedElements() {
+        ensureToggleBar();
+        var prodBySku = {};
+        getProds().forEach(function (p) {
+            if (p && p.sku) prodBySku[String(p.sku).trim().toUpperCase()] = p;
+        });
+
+        // Tag Catalog tiles
+        var grid = document.getElementById('posProductGrid');
+        if (grid) {
+            grid.querySelectorAll('.pos-item-tile').forEach(function (tile) {
+                var isDel = /\[Deleted\]/i.test(tile.textContent || '');
+                tile.classList.toggle('pos-is-deleted-card', isDel);
+
+                if (isDel && isSuperAdmin() && !tile.querySelector('.pos-perm-del-btn')) {
+                    var skuEl = tile.querySelector('.sku-tag');
+                    var sku = skuEl ? skuEl.textContent.trim().toUpperCase() : '';
+                    var prod = prodBySku[sku];
+                    if (prod) {
+                        var delBtn = document.createElement('button');
+                        delBtn.type = 'button';
+                        delBtn.className = 'pos-perm-del-btn';
+                        delBtn.textContent = 'Delete Permanently';
+                        delBtn.addEventListener('click', function (e) {
+                            e.stopPropagation();
+                            permanentlyDeleteProduct(prod);
+                        });
+                        tile.appendChild(delBtn);
+                    }
+                }
+            });
+        }
+
+        // Tag Restock table rows
+        var restockBody = document.getElementById('posRestockTableBody');
+        if (restockBody) {
+            restockBody.querySelectorAll('tr').forEach(function (tr) {
+                var isDel = /Deleted\s*\(@/i.test(tr.textContent || '');
+                tr.classList.toggle('pos-is-deleted-row', isDel);
+            });
+        }
+
+        updateToggleLabel();
+    }
+
+    var timer = null;
+    function scheduleTag() {
+        clearTimeout(timer);
+        timer = setTimeout(tagDeletedElements, 60);
+    }
+
+    if (typeof MutationObserver === 'function') {
+        var grid = document.getElementById('posProductGrid');
+        var restock = document.getElementById('posRestockTableBody');
+        var obs = new MutationObserver(scheduleTag);
+        if (grid) obs.observe(grid, { childList: true });
+        if (restock) obs.observe(restock, { childList: true });
+    }
+
+    scheduleTag();
+    setTimeout(scheduleTag, 800);
+})();
+</script>
 </body>
 </html>
