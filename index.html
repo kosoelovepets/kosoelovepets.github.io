@@ -710,31 +710,54 @@
  
     <script src="script.js?v=8.8"></script>
     <style id="ksStorefrontFilterPatch">
-    .ksf-bar {
-        margin: 10px 0 14px;
-        font-family: inherit;
+    /* 2-column layout: frozen left sidebar + scrollable product grid */
+    .ksf-layout-wrap {
+        display: grid;
+        grid-template-columns: 245px minmax(0, 1fr);
+        gap: 18px;
+        align-items: start;
+        margin-top: 10px;
     }
+
+    .ksf-bar {
+        position: sticky;
+        top: 16px;
+        max-height: calc(100vh - 32px);
+        overflow-y: auto;
+        padding: 12px;
+        background: #fff;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 14px;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+        font-family: inherit;
+        z-index: 30;
+    }
+
     .ksf-top-row {
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
+        flex-direction: column;
+        align-items: stretch;
         gap: 8px;
     }
+
     .ksf-toggle-btn {
         display: inline-flex;
         align-items: center;
+        justify-content: center;
         gap: 7px;
+        width: 100%;
         height: 38px;
-        padding: 0 14px;
+        padding: 0 12px;
         border: 1.5px solid #e2e8f0;
         border-radius: 10px;
-        background: #fff;
+        background: #f8fafc;
         color: #0f172a;
         font-size: 13.5px;
         font-weight: 800;
         cursor: pointer;
     }
-    .ksf-toggle-btn:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .ksf-toggle-btn:hover { background: #f1f5f9; border-color: #cbd5e1; }
+
     .ksf-badge {
         display: inline-flex;
         align-items: center;
@@ -748,7 +771,9 @@
         font-size: 11px;
         font-weight: 800;
     }
+
     .ksf-sort-select {
+        width: 100%;
         height: 38px;
         padding: 0 10px;
         border: 1.5px solid #e2e8f0;
@@ -759,75 +784,82 @@
         font-weight: 700;
         cursor: pointer;
     }
+
     .ksf-count {
-        margin-left: auto;
-        font-size: 12.5px;
+        font-size: 12px;
         font-weight: 800;
         color: #64748b;
+        text-align: center;
     }
+
     .ksf-active-chips {
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
         margin-top: 8px;
     }
+
     .ksf-chip {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        padding: 4px 10px;
+        gap: 5px;
+        padding: 3px 9px;
         border: 1px solid #bfdbfe;
         border-radius: 999px;
         background: #eff6ff;
         color: #1d4ed8;
-        font-size: 12px;
+        font-size: 11.5px;
         font-weight: 700;
         cursor: pointer;
     }
+
     .ksf-panel {
-        margin-top: 10px;
-        padding: 16px;
-        background: #fff;
-        border: 1.5px solid #e2e8f0;
-        border-radius: 14px;
-        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid #e2e8f0;
     }
+
     .ksf-panel-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-        gap: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
     }
+
     .ksf-group-title {
-        font-size: 13.5px;
+        font-size: 13px;
         font-weight: 800;
         color: #0f172a;
-        margin-bottom: 8px;
+        margin-bottom: 6px;
         padding-bottom: 4px;
         border-bottom: 1px solid #f1f5f9;
     }
+
     .ksf-check-list {
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 4px;
     }
+
     .ksf-check-item {
         display: flex;
         align-items: center;
-        gap: 9px;
-        padding: 5px 7px;
-        border-radius: 8px;
-        font-size: 13.5px;
+        gap: 8px;
+        padding: 4px 6px;
+        border-radius: 7px;
+        font-size: 13px;
         color: #1e293b;
         cursor: pointer;
         user-select: none;
     }
     .ksf-check-item:hover { background: #f1f5f9; }
     .ksf-check-item input[type="checkbox"] {
-        width: 17px;
-        height: 17px;
+        width: 16px;
+        height: 16px;
         accent-color: #2563eb;
         cursor: pointer;
+        flex-shrink: 0;
     }
+
     .ksf-price-inputs {
         display: flex;
         align-items: center;
@@ -835,25 +867,27 @@
     }
     .ksf-price-inputs input {
         width: 100%;
-        height: 36px;
-        padding: 0 9px;
+        min-width: 0;
+        height: 34px;
+        padding: 0 8px;
         border: 1.5px solid #cbd5e1;
         border-radius: 8px;
-        font-size: 13px;
+        font-size: 12.5px;
     }
+
     .ksf-preset-row {
         display: flex;
         flex-wrap: wrap;
-        gap: 6px;
+        gap: 5px;
         margin-top: 8px;
     }
     .ksf-preset-btn {
-        padding: 4px 9px;
+        padding: 3px 8px;
         border: 1px solid #cbd5e1;
         border-radius: 999px;
         background: #f8fafc;
         color: #334155;
-        font-size: 11.5px;
+        font-size: 11px;
         font-weight: 700;
         cursor: pointer;
     }
@@ -862,35 +896,63 @@
         border-color: #2563eb;
         color: #fff;
     }
+
     .ksf-panel-footer {
         display: flex;
-        justify-content: flex-end;
         gap: 8px;
-        margin-top: 14px;
-        padding-top: 12px;
+        margin-top: 12px;
+        padding-top: 10px;
         border-top: 1px solid #f1f5f9;
     }
-    .ksf-reset-btn {
-        height: 36px;
-        padding: 0 14px;
-        border: 1px solid #cbd5e1;
+    .ksf-reset-btn,
+    .ksf-done-btn {
+        flex: 1;
+        height: 34px;
         border-radius: 8px;
-        background: #fff;
-        color: #334155;
-        font-size: 13px;
-        font-weight: 700;
+        font-size: 12.5px;
         cursor: pointer;
     }
+    .ksf-reset-btn {
+        border: 1px solid #cbd5e1;
+        background: #fff;
+        color: #334155;
+        font-weight: 700;
+    }
     .ksf-done-btn {
-        height: 36px;
-        padding: 0 16px;
         border: none;
-        border-radius: 8px;
         background: #0f172a;
         color: #fff;
-        font-size: 13px;
         font-weight: 800;
-        cursor: pointer;
+    }
+
+    /* Mobile fallback: compact sticky top bar above product grid */
+    @media (max-width: 860px) {
+        .ksf-layout-wrap {
+            grid-template-columns: 1fr;
+            gap: 12px;
+        }
+        .ksf-bar {
+            top: 0;
+            border-radius: 0 0 12px 12px;
+            max-height: 75vh;
+        }
+        .ksf-top-row {
+            flex-direction: row;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .ksf-toggle-btn {
+            width: auto;
+            flex: 0 0 auto;
+        }
+        .ksf-sort-select {
+            width: auto;
+            flex: 1 1 150px;
+        }
+        .ksf-count {
+            flex: 0 0 100%;
+            text-align: left;
+        }
     }
 </style>
 
@@ -935,7 +997,12 @@
     var grid = document.getElementById('productGrid');
     if (!grid || !grid.parentNode) return;
 
-    var bar = document.createElement('div');
+    // Wrap #ksFilterBar (left sticky sidebar) and #productGrid (right column)
+    var layout = document.createElement('div');
+    layout.id = 'ksfLayoutWrap';
+    layout.className = 'ksf-layout-wrap';
+
+    var bar = document.createElement('aside');
     bar.id = 'ksFilterBar';
     bar.className = 'ksf-bar';
     bar.innerHTML = [
@@ -980,13 +1047,15 @@
         '    </div>',
         '  </div>',
         '  <div class="ksf-panel-footer">',
-        '    <button type="button" id="ksfResetBtn" class="ksf-reset-btn">Clear All Filters</button>',
-        '    <button type="button" id="ksfDoneBtn" class="ksf-done-btn">Show Results</button>',
+        '    <button type="button" id="ksfResetBtn" class="ksf-reset-btn">Clear All</button>',
+        '    <button type="button" id="ksfDoneBtn" class="ksf-done-btn">Done</button>',
         '  </div>',
         '</div>'
     ].join('\n');
 
-    grid.parentNode.insertBefore(bar, grid);
+    grid.parentNode.insertBefore(layout, grid);
+    layout.appendChild(bar);
+    layout.appendChild(grid);
 
     function renderCheckboxes() {
         var petWrap = document.getElementById('ksfPetChecks');
@@ -1032,8 +1101,8 @@
         setTxt('ksfTitleAvail', mm ? 'လက်ကျန်အခြေအနေ' : 'Availability');
         setTxt('ksfInStockLabel', mm ? 'ပစ္စည်းရှိသည်များသာ ပြမည်' : 'In Stock / Low Stock Only');
         setTxt('ksfTitleBudget', mm ? 'စျေးနှုန်း (MMK)' : 'Budget (MMK)');
-        setTxt('ksfResetBtn', mm ? 'အားလုံးရှင်းမည်' : 'Clear All Filters');
-        setTxt('ksfDoneBtn', mm ? 'ရလဒ်ကြည့်မည်' : 'Show Results');
+        setTxt('ksfResetBtn', mm ? 'အားလုံးရှင်းမည်' : 'Clear All');
+        setTxt('ksfDoneBtn', mm ? 'ပိတ်မည်' : 'Done');
 
         var sortSel = document.getElementById('ksfSortSelect');
         if (sortSel && sortSel.options.length >= 5) {
