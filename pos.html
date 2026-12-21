@@ -2236,5 +2236,318 @@
     setTimeout(scheduleTag, 800);
 })();
 </script>
+<style id="deletedProductsNavPatch">
+    /* Keep soft-deleted products hidden from active POS Catalog & Restock */
+    #posProductGrid .pos-item-tile.pos-is-deleted-card,
+    #posRestockTableBody tr.pos-is-deleted-row {
+        display: none !important;
+    }
+
+    .dp-nav-badge {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px;
+        border-radius: 999px; background: #dc2626; color: #fff;
+        font-size: 11px; font-weight: 800; line-height: 1;
+    }
+    .dp-modal-overlay {
+        position: fixed; inset: 0; z-index: 9998;
+        background: rgba(15, 23, 42, 0.55);
+        display: none; align-items: center; justify-content: center;
+        padding: 16px;
+    }
+    .dp-modal-overlay.open { display: flex; }
+    .dp-modal-card {
+        width: 100%; max-width: 980px; max-height: 90vh; overflow-y: auto;
+        background: #fff; border-radius: 16px; padding: 20px;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+        font-family: inherit; color: #0f172a;
+    }
+    .dp-header {
+        display: flex; justify-content: space-between; align-items: flex-start;
+        gap: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px;
+    }
+    .dp-header h2 { margin: 0; font-size: 19px; font-weight: 800; }
+    .dp-sub { margin: 4px 0 0; font-size: 12.5px; color: #64748b; }
+    .dp-close-btn {
+        border: none; background: #f1f5f9; width: 34px; height: 34px;
+        border-radius: 8px; font-size: 22px; cursor: pointer; color: #334155;
+    }
+    .dp-toolbar {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 10px; margin: 14px 0 10px; flex-wrap: wrap;
+    }
+    .dp-toolbar input {
+        flex: 1; min-width: 220px; height: 38px; padding: 0 12px;
+        border: 1.5px solid #cbd5e1; border-radius: 9px; font-size: 13.5px;
+    }
+    .dp-count-label { font-size: 12.5px; font-weight: 800; color: #475569; }
+    .dp-status {
+        margin-bottom: 10px; padding: 9px 12px; border-radius: 8px;
+        font-size: 13px; font-weight: 700;
+    }
+    .dp-status.info { background: #eff6ff; color: #1d4ed8; }
+    .dp-status.ok { background: #dcfce7; color: #166534; }
+    .dp-status.err { background: #fee2e2; color: #991b1b; }
+    .dp-hidden { display: none !important; }
+    .dp-table-wrap { max-height: 420px; overflow: auto; border: 1px solid #e2e8f0; border-radius: 10px; }
+    .dp-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .dp-table th, .dp-table td { padding: 9px 10px; border-bottom: 1px solid #f1f5f9; text-align: left; }
+    .dp-table th { position: sticky; top: 0; background: #f8fafc; font-weight: 800; color: #475569; z-index: 1; }
+    .dp-table .r { text-align: right; }
+    .dp-actions-cell { white-space: nowrap; }
+    .dp-btn {
+        height: 28px; padding: 0 10px; border: none; border-radius: 6px;
+        font-size: 11.5px; font-weight: 800; cursor: pointer;
+    }
+    .dp-btn.restore { background: #0f172a; color: #fff; }
+    .dp-btn.danger { background: #dc2626; color: #fff; }
+    .dp-btn.danger:hover { background: #b91c1c; }
+</style>
+
+<script id="deletedProductsNavScript">
+(function () {
+    if (document.getElementById('delProdModal')) return;
+
+    function getUser() { return (typeof currentUser !== 'undefined' && currentUser) ? currentUser : null; }
+    function getSb() { return (typeof supabaseClient !== 'undefined' && supabaseClient) ? supabaseClient : null; }
+    function getProds() { return (typeof products !== 'undefined' && Array.isArray(products)) ? products : []; }
+    function getStockMap() { return (typeof stockMap !== 'undefined' && stockMap) ? stockMap : {}; }
+    function isSuperAdmin() { var u = getUser(); return Boolean(u && u.role === 'SUPER_ADMIN'); }
+    function esc(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function fmt(n) { return Number(n || 0).toLocaleString() + ' MMK'; }
+
+    function injectDeletedMenuButton() {
+        var navContainer = document.getElementById('posNavTabs');
+        if (!navContainer) return;
+
+        var btn = document.getElementById('navDeletedProductsBtn');
+        if (!btn) {
+            btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'navDeletedProductsBtn';
+            var refBtn = navContainer.querySelector('button');
+            btn.className = refBtn ? refBtn.className.replace(/\bactive\b/g, '').trim() : '';
+            btn.innerHTML = '<i class="fa fa-trash-restore"></i> Deleted Products <span id="navDeletedBadge" class="dp-nav-badge" hidden>0</span>';
+            btn.addEventListener('click', function (e) {
+                e.preventDefault();
+                openDelModal();
+            });
+            navContainer.appendChild(btn);
+        }
+        updateBadge();
+    }
+
+    function updateBadge() {
+        var badge = document.getElementById('navDeletedBadge');
+        if (!badge) return;
+        var count = getProds().filter(function (p) { return Boolean(p.is_deleted); }).length;
+        badge.textContent = String(count);
+        badge.hidden = count === 0;
+    }
+
+    var modal = document.createElement('div');
+    modal.id = 'delProdModal';
+    modal.className = 'dp-modal-overlay';
+    modal.innerHTML = [
+        '<div class="dp-modal-card" role="dialog" aria-modal="true" aria-labelledby="dpTitle">',
+        '  <div class="dp-header">',
+        '    <div>',
+        '      <h2 id="dpTitle"><i class="fa fa-archive"></i> Deleted Products (Archive Review)</h2>',
+        '      <p class="dp-sub">Hidden from the main website &amp; active POS grid. SKUs remain reserved until Super Admin deletes them permanently.</p>',
+        '    </div>',
+        '    <button type="button" class="dp-close-btn" id="dpCloseBtn" aria-label="Close">&times;</button>',
+        '  </div>',
+        '  <div class="dp-toolbar">',
+        '    <input type="text" id="dpSearchInput" placeholder="Search deleted SKU or product name...">',
+        '    <span id="dpCountLabel" class="dp-count-label">0 item(s)</span>',
+        '  </div>',
+        '  <div id="dpStatusMsg" class="dp-status dp-hidden"></div>',
+        '  <div class="dp-table-wrap">',
+        '    <table class="dp-table">',
+        '      <thead>',
+        '        <tr>',
+        '          <th>SKU</th>',
+        '          <th>Product Name</th>',
+        '          <th>Category</th>',
+        '          <th class="r">Price</th>',
+        '          <th class="r">Stock</th>',
+        '          <th>Deleted By / Date</th>',
+        '          <th>Actions</th>',
+        '        </tr>',
+        '      </thead>',
+        '      <tbody id="dpTableBody"></tbody>',
+        '    </table>',
+        '  </div>',
+        '</div>'
+    ].join('\n');
+    document.body.appendChild(modal);
+
+    var $ = function (id) { return document.getElementById(id); };
+
+    function setStatus(msg, type) {
+        var el = $('dpStatusMsg');
+        el.textContent = msg;
+        el.className = 'dp-status ' + (type || 'info');
+        el.classList.remove('dp-hidden');
+    }
+    function hideStatus() { $('dpStatusMsg').classList.add('dp-hidden'); }
+
+    function openDelModal() {
+        if (!getUser()) { alert('Please sign in to POS first.'); return; }
+        hideStatus();
+        renderDeletedTable();
+        modal.classList.add('open');
+    }
+    function closeDelModal() { modal.classList.remove('open'); }
+
+    function renderDeletedTable() {
+        var q = ($('dpSearchInput').value || '').toLowerCase().trim();
+        var sMap = getStockMap();
+        var deletedList = getProds().filter(function (p) {
+            if (!p || !p.is_deleted) return false;
+            if (!q) return true;
+            return String(p.sku || '').toLowerCase().includes(q) ||
+                   String(p.name || '').toLowerCase().includes(q) ||
+                   String(p.category || '').toLowerCase().includes(q);
+        });
+
+        $('dpCountLabel').textContent = deletedList.length + ' deleted item(s)';
+        var tbody = $('dpTableBody');
+
+        if (deletedList.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:24px;">No deleted products in archive.</td></tr>';
+            return;
+        }
+
+        var superAdmin = isSuperAdmin();
+        tbody.innerHTML = deletedList.map(function (p) {
+            var skuKey = p.sku ? String(p.sku).trim().toUpperCase() : '';
+            var stRec = skuKey ? sMap[skuKey] : null;
+            var qty = stRec ? Number(stRec.stock_qty || 0) : 0;
+            var delDate = p.deleted_at ? new Date(p.deleted_at).toLocaleString() : '—';
+            var actions = [];
+            if (superAdmin) {
+                actions.push('<button type="button" class="dp-btn restore" data-act="restore" data-id="' + p.id + '">Restore</button>');
+                actions.push('<button type="button" class="dp-btn danger" data-act="perm" data-id="' + p.id + '">Delete Permanently</button>');
+            } else {
+                actions.push('<span style="color:#94a3b8;font-size:12px;">Super Admin only</span>');
+            }
+            return '<tr>' +
+                '<td><code>' + esc(p.sku || 'NO-SKU') + '</code></td>' +
+                '<td><strong>' + esc(p.name) + '</strong></td>' +
+                '<td>' + esc(p.type || '') + (p.category ? ' / ' + esc(p.category) : '') + '</td>' +
+                '<td class="r">' + fmt(p.price) + '</td>' +
+                '<td class="r">' + qty + '</td>' +
+                '<td><small>' + esc(p.deleted_by || 'admin') + '<br>' + esc(delDate) + '</small></td>' +
+                '<td class="dp-actions-cell">' + actions.join(' ') + '</td>' +
+                '</tr>';
+        }).join('');
+    }
+
+    async function restoreProduct(prod) {
+        if (!isSuperAdmin() || !prod) return;
+        var sb = getSb();
+        if (!sb) return;
+        var label = (prod.sku || 'NO-SKU') + ' — ' + prod.name;
+        if (!confirm('Restore "' + label + '" back to the main website and active POS?')) return;
+
+        setStatus('Restoring ' + label + '...', 'info');
+        var res = await sb.from('products').update({
+            is_deleted: false,
+            deleted_by: null,
+            deleted_at: null,
+            updated_at: new Date().toISOString(),
+            updated_by: getUser().display_name || getUser().username || 'SUPER_ADMIN'
+        }).eq('id', Number(prod.id));
+
+        if (res.error) {
+            setStatus('Restore failed: ' + res.error.message, 'err');
+            return;
+        }
+        setStatus('Restored "' + label + '" back to the live website & POS.', 'ok');
+        if (typeof refreshPosData === 'function') await refreshPosData();
+        renderDeletedTable();
+        updateBadge();
+    }
+
+    async function permanentDelete(prod) {
+        if (!isSuperAdmin() || !prod) return;
+        var sb = getSb();
+        if (!sb) return;
+        var label = (prod.sku || 'NO-SKU') + ' — ' + prod.name;
+        if (!confirm('PERMANENTLY DELETE "' + label + '" from Supabase?\n\nThis cannot be undone. Existing SKUs will NOT be renumbered.')) return;
+
+        setStatus('Deleting ' + label + ' permanently...', 'info');
+        var res = await sb.rpc('rpc_super_admin_permanent_delete_product', {
+            p_product_id: Number(prod.id),
+            p_actor_role: getUser().role
+        });
+
+        if (res.error || !res.data || !res.data.success) {
+            setStatus('Delete blocked: ' + ((res.data && res.data.error) || (res.error ? res.error.message : 'RPC error')), 'err');
+            return;
+        }
+        setStatus('Permanently deleted "' + label + '" from Supabase.', 'ok');
+        if (typeof refreshPosData === 'function') await refreshPosData();
+        renderDeletedTable();
+        updateBadge();
+    }
+
+    function tagDeletedInActiveViews() {
+        var grid = document.getElementById('posProductGrid');
+        if (grid) {
+            grid.querySelectorAll('.pos-item-tile').forEach(function (tile) {
+                var isDel = /\[Deleted\]/i.test(tile.textContent || '');
+                tile.classList.toggle('pos-is-deleted-card', isDel);
+            });
+        }
+        var restockBody = document.getElementById('posRestockTableBody');
+        if (restockBody) {
+            restockBody.querySelectorAll('tr').forEach(function (tr) {
+                var isDel = (tr.textContent || '').indexOf('Deleted (@') !== -1;
+                tr.classList.toggle('pos-is-deleted-row', isDel);
+            });
+        }
+        injectDeletedMenuButton();
+        updateBadge();
+        if (modal.classList.contains('open')) renderDeletedTable();
+    }
+
+    $('dpCloseBtn').addEventListener('click', closeDelModal);
+    modal.addEventListener('click', function (e) { if (e.target === modal) closeDelModal(); });
+    $('dpSearchInput').addEventListener('input', renderDeletedTable);
+    $('dpTableBody').addEventListener('click', function (e) {
+        var btn = e.target.closest('button[data-act]');
+        if (!btn) return;
+        var pid = Number(btn.getAttribute('data-id'));
+        var prod = getProds().find(function (p) { return Number(p.id) === pid; });
+        if (!prod) return;
+        if (btn.getAttribute('data-act') === 'restore') restoreProduct(prod);
+        else if (btn.getAttribute('data-act') === 'perm') permanentDelete(prod);
+    });
+
+    var timer = null;
+    function scheduleTag() {
+        clearTimeout(timer);
+        timer = setTimeout(tagDeletedInActiveViews, 60);
+    }
+
+    if (typeof MutationObserver === 'function') {
+        var obs = new MutationObserver(scheduleTag);
+        var grid = document.getElementById('posProductGrid');
+        var restock = document.getElementById('posRestockTableBody');
+        if (grid) obs.observe(grid, { childList: true });
+        if (restock) obs.observe(restock, { childList: true });
+    }
+
+    injectDeletedMenuButton();
+    scheduleTag();
+    setTimeout(scheduleTag, 800);
+})();
+</script>
 </body>
 </html>
