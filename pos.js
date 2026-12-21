@@ -43,6 +43,12 @@ let purchaseOrdersList = [];
 let lastPnlData = null;
 let lastExpensesList = [];
 
+// v8.8 Sync State
+let posChannelsSubscribed = false;
+let isLoadingSuppliersAndPos = false;
+let v88AlertDismissedSig = '';
+let v88CurrentAlertSig = '';
+
 function makeIdempotencyKey(prefix) {
     if (window.crypto && typeof window.crypto.randomUUID === 'function') {
         return `${prefix}_${window.crypto.randomUUID()}`;
@@ -192,7 +198,9 @@ const posTranslations = {
         modal_receive_po: "Receive Purchase Order (GRN)",
         btn_confirm_receive: "Confirm Receive & Add Stock",
         tab_pnl: "Profit & P&L",
-        btn_alerts: "Alerts"
+        btn_alerts: "Alerts",
+        btn_view_alerts: "View Alerts",
+        btn_dismiss: "Dismiss"
     },
     mm: {
         pos_title: "ကိုစိုး Love Pets POS စနစ်",
@@ -326,7 +334,9 @@ const posTranslations = {
         modal_receive_po: "ပစ္စည်းလက်ခံရန် (GRN)",
         btn_confirm_receive: "လက်ခံပြီး လက်ကျန်ထည့်မည်",
         tab_pnl: "အမြတ် / အရှုံး (P&L)",
-        btn_alerts: "သတိပေးချက်"
+        btn_alerts: "သတိပေးချက်",
+        btn_view_alerts: "သတိပေးချက်ကြည့်ရန်",
+        btn_dismiss: "ပိတ်မည်"
     }
 };
 
@@ -357,6 +367,7 @@ function switchPosLanguage() {
     renderPosCatalog();
     renderPosCart();
     renderRestockTable();
+    renderDashboardAlertsBadge();
     const histView = document.getElementById('posHistoryView');
     if (histView && !histView.classList.contains('hidden')) {
         fetchPosSalesHistory();
@@ -404,7 +415,22 @@ function hasPosPerm(code) {
 // ==========================================
 // 1. AUTHENTICATION (Shares Storefront Session)
 // ==========================================
+function updateV88TopbarOffset() {
+    const bar = document.getElementById('posTopbar');
+    if (!bar) return;
+    const isSticky = window.getComputedStyle(bar).position === 'sticky';
+    const h = isSticky ? Math.ceil(bar.getBoundingClientRect().height) : 0;
+    document.documentElement.style.setProperty('--v88-topbar-h', `${h}px`);
+}
+
+window.addEventListener('resize', updateV88TopbarOffset);
+
 document.addEventListener('DOMContentLoaded', async () => {
+    const topbarEl = document.getElementById('posTopbar');
+    if (topbarEl && typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(updateV88TopbarOffset).observe(topbarEl);
+    }
+    updateV88TopbarOffset();
     const langSel = document.getElementById('posLangSelect');
     if (langSel) langSel.value = currentPosLang;
     switchPosLanguage();
@@ -477,6 +503,14 @@ async function posLogout() {
     localStorage.removeItem('kosoepets_staff_token_v75');
     currentUser = null;
     userPermissions = {};
+    const navTabs = document.getElementById('posNavTabs');
+    if (navTabs) {
+        navTabs.classList.add('hidden');
+        navTabs.hidden = true;
+    }
+    const alertBanner = document.getElementById('v88AlertBanner');
+    if (alertBanner) alertBanner.hidden = true;
+    v88AlertDismissedSig = '';
     location.reload();
 }
 
@@ -497,7 +531,12 @@ async function activatePosWorkspace() {
     }
 
     document.getElementById('posLoginGate').classList.add('hidden');
-    document.getElementById('posNavTabs').classList.remove('hidden');
+    const navTabs = document.getElementById('posNavTabs');
+    if (navTabs) {
+        navTabs.classList.remove('hidden');
+        navTabs.hidden = false;
+    }
+    updateV88TopbarOffset();
     document.getElementById('posLogoutBtn').classList.remove('hidden');
 
     const chip = document.getElementById('posCashierChip');
@@ -589,6 +628,20 @@ function switchPosTab(tab) {
         initPnlDefaultDates();
         loadPnlReport();
     }
+
+    const tabIdMap = {
+        register: 'navRegisterBtn',
+        restock: 'navRestockBtn',
+        history: 'navHistoryBtn',
+        shifts: 'navShiftsBtn',
+        suppliers: 'navSuppliersBtn',
+        pnl: 'navPnlBtn'
+    };
+    const activeTabBtn = document.getElementById(tabIdMap[tab]);
+    if (activeTabBtn && typeof activeTabBtn.scrollIntoView === 'function') {
+        activeTabBtn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+    }
+    updateV88TopbarOffset();
 }
 
 // ==========================================
@@ -641,12 +694,29 @@ async function refreshPosData() {
     renderRestockTable();
     updateKpiStrip();
     renderDashboardAlertsBadge();
+    if (currentUser && (hasPosPerm('pos.restock') || hasPosPerm('pos.po') || hasPosPerm('pos.history'))) {
+        loadSuppliersAndPos();
+    }
 }
 
 function subscribeRealtimeStock() {
-    supabaseClient.channel('pos:product_stock')
+    if (posChannelsSubscribed || !supabaseClient) return;
+    posChannelsSubscribed = true;
+
+    supabaseClient.channel('pos:live_sync_v88')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'product_stock' }, () => {
             refreshPosData();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
+            refreshPosData();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'store_settings' }, () => {
+            refreshPosData();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'purchase_orders' }, () => {
+            if (currentUser && (hasPosPerm('pos.restock') || hasPosPerm('pos.po') || hasPosPerm('pos.history'))) {
+                loadSuppliersAndPos();
+            }
         })
         .subscribe();
 }
@@ -736,6 +806,7 @@ function handleBarcodeOrSkuEnter() {
     if (!code) return;
 
     const exact = products.find(p =>
+        !p.is_deleted &&
         p.show_in_pos !== false && (
             (p.sku && p.sku.toUpperCase() === code) ||
             (p.barcode && String(p.barcode).trim().toUpperCase() === code)
@@ -754,6 +825,10 @@ function handleBarcodeOrSkuEnter() {
 function addPosCartItem(productId) {
     const prod = products.find(p => Number(p.id) === Number(productId));
     if (!prod) return;
+    if (prod.is_deleted) {
+        alert(currentPosLang === 'mm' ? 'ဤပစ္စည်းကို ဖျက်ထားပြီးဖြစ်ပါသည်။' : 'This product has been deleted and cannot be sold.');
+        return;
+    }
 
     const st = getStockForProduct(prod);
     if (st.status === 'OUT_OF_STOCK') {
@@ -1148,6 +1223,7 @@ async function submitRestock() {
 function updateKpiStrip() {
     let lowCount = 0;
     products.forEach(p => {
+        if (p.is_deleted) return;
         const st = getStockForProduct(p);
         if (st.status === 'LOW_STOCK') lowCount++;
     });
@@ -1732,7 +1808,11 @@ function printShiftZReport(sum) {
             <meta charset="UTF-8">
             <title>Z-Report ${escapeHtml(s.shift_no)}</title>
             <style>
-                body { font-family: 'Pyidaungsu', 'Padauk', sans-serif; width: 300px; margin: 0 auto; padding: 14px; color: #111; font-size: 13px; line-height: 1.5; }
+                @font-face {
+                    font-family: 'Pyidaungsu';
+                    src: local('Pyidaungsu'), url('https://cdn.jsdelivr.net/gh/mgyway/pyidaungsu-font@master/Pyidaungsu-2.5.3_Regular.ttf') format('truetype');
+                }
+                body { font-family: 'Pyidaungsu', 'Padauk', 'Noto Sans Myanmar', sans-serif; width: 300px; margin: 0 auto; padding: 14px; color: #111; font-size: 13px; line-height: 1.5; }
                 .center { text-align: center; }
                 .divider { border-top: 1px dashed #333; margin: 8px 0; }
                 .row { display: flex; justify-content: space-between; padding: 2px 0; }
@@ -1780,42 +1860,48 @@ function printShiftZReport(sum) {
 // 10. PHASE 3: SUPPLIERS & PURCHASE ORDERS
 // ==========================================
 async function loadSuppliersAndPos() {
-    if (!supabaseClient || !currentUser) return;
-    const { data, error } = await supabaseClient.rpc('rpc_list_suppliers_and_pos');
-    if (error) {
-        console.error('rpc_list_suppliers_and_pos error:', error);
-        showPosToast('Failed to load suppliers & POs.');
-        return;
+    if (!supabaseClient || !currentUser || isLoadingSuppliersAndPos) return;
+    isLoadingSuppliersAndPos = true;
+    try {
+        const { data, error } = await supabaseClient.rpc('rpc_list_suppliers_and_pos');
+        if (error) {
+            console.error('rpc_list_suppliers_and_pos error:', error);
+            showPosToast('Failed to load suppliers & POs.');
+            return;
+        }
+
+        suppliersList = (data && Array.isArray(data.suppliers)) ? data.suppliers : [];
+        purchaseOrdersList = (data && Array.isArray(data.purchase_orders))
+            ? data.purchase_orders
+            : ((data && Array.isArray(data.pos)) ? data.pos : []);
+
+        const activeSupCount = suppliersList.filter(s => s.is_active !== false).length;
+        const openPos = purchaseOrdersList.filter(p => ['DRAFT', 'ORDERED'].includes(String(p.status || '').toUpperCase()));
+        const receivedPos = purchaseOrdersList.filter(p => String(p.status || '').toUpperCase() === 'RECEIVED');
+        const openPoValue = openPos.reduce((sum, p) => sum + Number(p.total_landed_cost || p.subtotal || 0), 0);
+
+        const kSup = document.getElementById('kpiActiveSuppliers');
+        const kOpen = document.getElementById('kpiOpenPos');
+        const kRecv = document.getElementById('kpiReceivedPos');
+        const kVal = document.getElementById('kpiOpenPoValue');
+        if (kSup) kSup.innerText = activeSupCount;
+        if (kOpen) kOpen.innerText = openPos.length;
+        if (kRecv) kRecv.innerText = receivedPos.length;
+        if (kVal) kVal.innerText = `${openPoValue.toLocaleString()} MMK`;
+
+        const badge = document.getElementById('navOpenPoBadge');
+        if (badge) {
+            badge.innerText = openPos.length;
+            badge.hidden = openPos.length === 0;
+            badge.classList.toggle('hidden', openPos.length === 0);
+        }
+
+        renderSuppliersTable();
+        renderPurchaseOrdersTable();
+        renderDashboardAlertsBadge();
+    } finally {
+        isLoadingSuppliersAndPos = false;
     }
-
-    suppliersList = (data && Array.isArray(data.suppliers)) ? data.suppliers : [];
-    purchaseOrdersList = (data && Array.isArray(data.purchase_orders))
-        ? data.purchase_orders
-        : ((data && Array.isArray(data.pos)) ? data.pos : []);
-
-    const activeSupCount = suppliersList.filter(s => s.is_active !== false).length;
-    const openPos = purchaseOrdersList.filter(p => ['DRAFT', 'ORDERED'].includes(String(p.status || '').toUpperCase()));
-    const receivedPos = purchaseOrdersList.filter(p => String(p.status || '').toUpperCase() === 'RECEIVED');
-    const openPoValue = openPos.reduce((sum, p) => sum + Number(p.total_landed_cost || p.subtotal || 0), 0);
-
-    const kSup = document.getElementById('kpiActiveSuppliers');
-    const kOpen = document.getElementById('kpiOpenPos');
-    const kRecv = document.getElementById('kpiReceivedPos');
-    const kVal = document.getElementById('kpiOpenPoValue');
-    if (kSup) kSup.innerText = activeSupCount;
-    if (kOpen) kOpen.innerText = openPos.length;
-    if (kRecv) kRecv.innerText = receivedPos.length;
-    if (kVal) kVal.innerText = `${openPoValue.toLocaleString()} MMK`;
-
-    const badge = document.getElementById('navOpenPoBadge');
-    if (badge) {
-        badge.innerText = openPos.length;
-        badge.classList.toggle('hidden', openPos.length === 0);
-    }
-
-    renderSuppliersTable();
-    renderPurchaseOrdersTable();
-    renderDashboardAlertsBadge();
 }
 
 function renderSuppliersTable() {
@@ -2173,7 +2259,11 @@ function printPoSlipById(poId) {
             <meta charset="UTF-8">
             <title>${escapeHtml(po.po_no || 'PO')}</title>
             <style>
-                body { font-family: 'Pyidaungsu', 'Padauk', sans-serif; width: 300px; margin: 0 auto; padding: 14px; color: #111; font-size: 13px; line-height: 1.5; }
+                @font-face {
+                    font-family: 'Pyidaungsu';
+                    src: local('Pyidaungsu'), url('https://cdn.jsdelivr.net/gh/mgyway/pyidaungsu-font@master/Pyidaungsu-2.5.3_Regular.ttf') format('truetype');
+                }
+                body { font-family: 'Pyidaungsu', 'Padauk', 'Noto Sans Myanmar', sans-serif; width: 300px; margin: 0 auto; padding: 14px; color: #111; font-size: 13px; line-height: 1.5; }
                 .center { text-align: center; }
                 .divider { border-top: 1px dashed #333; margin: 8px 0; }
                 table { width: 100%; border-collapse: collapse; }
@@ -2291,19 +2381,60 @@ function computeDashboardAlerts() {
 function renderDashboardAlertsBadge() {
     const chip = document.getElementById('posAlertsChip');
     const badge = document.getElementById('posAlertsBadge');
-    if (!chip || !badge) return;
+    const banner = document.getElementById('v88AlertBanner');
+    const bannerText = document.getElementById('v88AlertBannerText');
     const a = computeDashboardAlerts();
-    badge.innerText = a.total;
-    if (a.total === 0) {
-        chip.style.background = '#dcfce7';
-        chip.style.color = '#166534';
-    } else if (a.hasCritical) {
-        chip.style.background = '#fee2e2';
-        chip.style.color = '#991b1b';
-    } else {
-        chip.style.background = '#fef3c7';
-        chip.style.color = '#92400e';
+
+    if (chip && badge) {
+        badge.innerText = a.total;
+        if (a.total === 0) {
+            chip.style.background = '#dcfce7';
+            chip.style.color = '#166534';
+        } else if (a.hasCritical) {
+            chip.style.background = '#fee2e2';
+            chip.style.color = '#991b1b';
+        } else {
+            chip.style.background = '#fef3c7';
+            chip.style.color = '#92400e';
+        }
     }
+
+    if (!banner || !bannerText) return;
+    if (!currentUser || a.total === 0) {
+        v88CurrentAlertSig = '';
+        v88AlertDismissedSig = '';
+        banner.hidden = true;
+        return;
+    }
+
+    const overdueCount = a.pendingPos.filter(po => po.isOverdue).length;
+    v88CurrentAlertSig = `${a.expired.length}|${a.expiringSoon.length}|${a.outOfStock.length}|${a.lowStock.length}|${a.pendingPos.length}|${overdueCount}`;
+
+    const parts = [];
+    if (currentPosLang === 'mm') {
+        if (a.expired.length) parts.push(`သက်တမ်းကုန် ${a.expired.length}`);
+        if (a.expiringSoon.length) parts.push(`သက်တမ်းကုန်ခါနီး ${a.expiringSoon.length}`);
+        if (a.outOfStock.length) parts.push(`ပစ္စည်းပြတ် ${a.outOfStock.length}`);
+        if (a.lowStock.length) parts.push(`လက်ကျန်နည်း ${a.lowStock.length}`);
+        if (a.pendingPos.length) parts.push(`Pending PO ${a.pendingPos.length}${overdueCount ? ` (Overdue ${overdueCount})` : ''}`);
+        bannerText.textContent = `သတိပေးချက်များ: ${parts.join(' • ')}`;
+    } else {
+        if (a.expired.length) parts.push(`${a.expired.length} Expired`);
+        if (a.expiringSoon.length) parts.push(`${a.expiringSoon.length} Expiring Soon`);
+        if (a.outOfStock.length) parts.push(`${a.outOfStock.length} Out of Stock`);
+        if (a.lowStock.length) parts.push(`${a.lowStock.length} Low Stock`);
+        if (a.pendingPos.length) parts.push(`${a.pendingPos.length} Pending PO${a.pendingPos.length > 1 ? 's' : ''}${overdueCount ? ` (${overdueCount} overdue)` : ''}`);
+        bannerText.textContent = `Alerts: ${parts.join(' • ')}`;
+    }
+
+    banner.hidden = (v88CurrentAlertSig === v88AlertDismissedSig);
+    updateV88TopbarOffset();
+}
+
+function dismissV88AlertBanner() {
+    v88AlertDismissedSig = v88CurrentAlertSig;
+    const banner = document.getElementById('v88AlertBanner');
+    if (banner) banner.hidden = true;
 }
 
 function openAlertsModal() {

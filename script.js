@@ -1,7 +1,7 @@
 // ==========================================
 // 1. SUPABASE CONFIGURATION (Backend Sync + Staff Token Header)
 // ==========================================
-const APP_VERSION = 'v8.6-p2';
+const APP_VERSION = 'v8.8';
 let shopName = 'Ko Soe Love Pets';
 let shopPhone = '+95 9 262 597 117';
 let shopAddress = '';
@@ -145,6 +145,7 @@ const searchInput = document.getElementById('searchInput');
 const categoryTitle = document.getElementById('categoryTitle');
 
 document.addEventListener('DOMContentLoaded', async () => {
+    document.body.classList.add('v88-customer-mode');
     if (localStorage.getItem('kosoepets_about_v741')) document.getElementById('aboutTextEl').innerText = localStorage.getItem('kosoepets_about_v741');
     let savedContact = JSON.parse(localStorage.getItem('kosoepets_contact_v741'));
     if (savedContact) {
@@ -847,8 +848,8 @@ function renderCartItems() {
             listEl.innerHTML += `
                 <div class="cart-item">
                     <div class="cart-item-info">
-                        <img src="${item.img}" alt="${item.name}" onerror="this.style.display='none'">
-                        <span>${item.name}<br><small>${Number(item.price).toLocaleString()} MMK</small></span>
+                        <img src="${escapeHtml(item.img)}" alt="${escapeHtml(item.name)}" onerror="this.style.display='none'">
+                        <span>${escapeHtml(item.name)}<br><small>${Number(item.price).toLocaleString()} MMK</small></span>
                     </div>
                     <div class="cart-qty-controls">
                         <button type="button" class="cart-qty-btn" onclick="updateCartQty(${item.id}, -1)">-</button>
@@ -1107,7 +1108,7 @@ function renderProducts(items) {
             updatedMetaHtml = `<p class="last-updated-tag">${item.sku ? `[${escapeHtml(item.sku)}] ` : ''}Updated by: <strong>${escapeHtml(item.updated_by)}</strong>${dt ? ` (${dt})` : ''}</p>`;
         }
 
-        let imgHtml = item.img ? `<img src="${item.img}" alt="${escapeHtml(item.name)}" class="product-img" onclick="openImageZoom('${item.img}')" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+        let imgHtml = item.img ? `<img src="${escapeHtml(item.img)}" alt="${escapeHtml(item.name)}" class="product-img" onclick="openImageZoom(this.src)" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
             <div class="product-img-broken hidden" style="display:none;"><i class="fa fa-image"></i></div>` 
             : `<div class="product-img-broken"><i class="fa fa-image"></i></div>`;
 
