@@ -1604,5 +1604,479 @@
     applyDisplaySortAndFilter();
 })();
 </script>
+<style id="bulkPriceAdjustPatch">
+    .bpa-modal-overlay {
+        position: fixed; inset: 0; z-index: 9999;
+        background: rgba(15, 23, 42, 0.55);
+        display: none; align-items: center; justify-content: center;
+        padding: 16px;
+    }
+    .bpa-modal-overlay.open { display: flex; }
+    .bpa-modal-card {
+        width: 100%; max-width: 980px; max-height: 92vh; overflow-y: auto;
+        background: #fff; border-radius: 16px; padding: 20px;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+        font-family: inherit; color: #0f172a;
+    }
+    .bpa-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; }
+    .bpa-header h2 { margin: 0; font-size: 19px; font-weight: 800; }
+    .bpa-sub { margin: 4px 0 0; font-size: 12.5px; color: #64748b; }
+    .bpa-close-btn { border: none; background: #f1f5f9; width: 34px; height: 34px; border-radius: 8px; font-size: 22px; cursor: pointer; color: #334155; }
+    .bpa-tabs { display: flex; gap: 8px; margin: 14px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; }
+    .bpa-tab { padding: 8px 16px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: #f8fafc; font-weight: 700; cursor: pointer; color: #475569; }
+    .bpa-tab.active { background: #ff758c; border-color: #ff758c; color: #fff; }
+    .bpa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .bpa-hist-filters { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+    .bpa-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    .bpa-field label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; }
+    .bpa-field input, .bpa-field select { height: 38px; padding: 0 10px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13.5px; font-family: inherit; }
+    .bpa-picker-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .bpa-picker-head input { flex: 1; min-width: 180px; height: 34px; }
+    .bpa-checklist { max-height: 220px; overflow-y: auto; border: 1.5px solid #e2e8f0; border-radius: 8px; }
+    .bpa-check-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-bottom: 1px solid #f1f5f9; cursor: pointer; font-size: 13px; }
+    .bpa-check-row:hover { background: #f8fafc; }
+    .bpa-check-row span { flex: 1; }
+    .bpa-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .bpa-btn { height: 40px; padding: 0 16px; border-radius: 9px; border: none; font-weight: 800; cursor: pointer; font-size: 13.5px; }
+    .bpa-btn-sm { height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #cbd5e1; background: #fff; font-weight: 700; cursor: pointer; font-size: 12px; }
+    .bpa-btn.primary { background: #0f172a; color: #fff; }
+    .bpa-btn.danger { background: #dc2626; color: #fff; }
+    .bpa-btn.secondary { background: #e2e8f0; color: #0f172a; }
+    .bpa-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .bpa-summary-bar { margin: 14px 0 10px; padding: 10px 12px; border-radius: 9px; background: #f1f5f9; font-size: 13px; }
+    .bpa-table-wrap { max-height: 300px; overflow: auto; border: 1px solid #e2e8f0; border-radius: 9px; }
+    .bpa-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .bpa-table th, .bpa-table td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; text-align: left; }
+    .bpa-table th { position: sticky; top: 0; background: #f8fafc; font-weight: 800; color: #475569; z-index: 1; }
+    .bpa-table .r { text-align: right; }
+    .bpa-row-bad { background: #fef2f2; }
+    .bpa-badge-bad { color: #dc2626; font-weight: 800; }
+    .bpa-badge-ok { color: #16a34a; font-weight: 800; }
+    .bpa-confirm-check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; font-weight: 700; color: #0f172a; cursor: pointer; }
+    .bpa-status { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; }
+    .bpa-status.info { background: #eff6ff; color: #1d4ed8; }
+    .bpa-status.ok { background: #dcfce7; color: #166534; }
+    .bpa-status.err { background: #fee2e2; color: #991b1b; }
+    .bpa-hidden { display: none !important; }
+</style>
+
+<script id="bulkPriceAdjustScript">
+(function () {
+    if (document.getElementById('bpaModal')) return;
+
+    function getSb() { return (typeof supabaseClient !== 'undefined' && supabaseClient) ? supabaseClient : null; }
+    function getUser() { return (typeof currentUser !== 'undefined' && currentUser) ? currentUser : null; }
+    function getProds() { return (typeof products !== 'undefined' && Array.isArray(products)) ? products : []; }
+    function esc(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function fmt(n) { return Number(n || 0).toLocaleString() + ' MMK'; }
+    function makeIdemKey() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') return 'bpa_' + window.crypto.randomUUID();
+        return 'bpa_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+    }
+
+    var state = { selectedIds: {}, previewRows: [], previewBlocked: false, idemKey: null };
+
+    function injectMenuButton() {
+        if (document.getElementById('navBulkPriceBtn')) return;
+        var navContainer = document.getElementById('posNavTabs');
+        if (!navContainer) return;
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'navBulkPriceBtn';
+        btn.className = navContainer.querySelector('button') ? navContainer.querySelector('button').className.replace(/\bactive\b/g, '').trim() : '';
+        btn.innerHTML = '<i class="fa fa-tags"></i> Bulk Price Adjust';
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            openBpaModal();
+        });
+        navContainer.appendChild(btn);
+    }
+
+    var modal = document.createElement('div');
+    modal.id = 'bpaModal';
+    modal.className = 'bpa-modal-overlay';
+    modal.innerHTML = [
+        '<div class="bpa-modal-card" role="dialog" aria-modal="true" aria-labelledby="bpaTitle">',
+        '  <div class="bpa-header">',
+        '    <div>',
+        '      <h2 id="bpaTitle"><i class="fa fa-tags"></i> Bulk Price Adjustment (MMK)</h2>',
+        '      <p class="bpa-sub">Live Supabase price updates with preview, atomic transaction &amp; full audit history. Past sales are never modified.</p>',
+        '    </div>',
+        '    <button type="button" class="bpa-close-btn" id="bpaCloseBtn" aria-label="Close">&times;</button>',
+        '  </div>',
+        '  <div class="bpa-tabs">',
+        '    <button type="button" class="bpa-tab active" data-bpa-tab="adjust">Adjust Prices</button>',
+        '    <button type="button" class="bpa-tab" data-bpa-tab="history">Price History</button>',
+        '  </div>',
+        '  <div id="bpaAdjustPane" class="bpa-pane">',
+        '    <div class="bpa-grid">',
+        '      <div class="bpa-field">',
+        '        <label for="bpaScope">Adjustment Scope</label>',
+        '        <select id="bpaScope">',
+        '          <option value="ALL">All Eligible Products</option>',
+        '          <option value="SELECTED">Selected Products</option>',
+        '          <option value="CATEGORY">By Category</option>',
+        '          <option value="TYPE">By Product Type</option>',
+        '        </select>',
+        '      </div>',
+        '      <div class="bpa-field">',
+        '        <label for="bpaAdjType">Adjustment Type</label>',
+        '        <select id="bpaAdjType">',
+        '          <option value="INCREASE">Increase (+ MMK)</option>',
+        '          <option value="DECREASE">Decrease (- MMK)</option>',
+        '        </select>',
+        '      </div>',
+        '      <div class="bpa-field">',
+        '        <label for="bpaAmount">Adjustment Amount (MMK)</label>',
+        '        <input type="number" id="bpaAmount" min="1" step="100" placeholder="e.g. 1500">',
+        '      </div>',
+        '      <div class="bpa-field">',
+        '        <label for="bpaEffectiveDate">Effective Date</label>',
+        '        <input type="date" id="bpaEffectiveDate">',
+        '      </div>',
+        '    </div>',
+        '    <div id="bpaTypeWrap" class="bpa-field bpa-hidden">',
+        '      <label for="bpaTypeSelect">Select Product Type</label>',
+        '      <select id="bpaTypeSelect"></select>',
+        '    </div>',
+        '    <div id="bpaCatWrap" class="bpa-field bpa-hidden">',
+        '      <label for="bpaCatSelect">Select Category</label>',
+        '      <select id="bpaCatSelect"></select>',
+        '    </div>',
+        '    <div id="bpaProductPickerWrap" class="bpa-field bpa-hidden">',
+        '      <div class="bpa-picker-head">',
+        '        <label>Select Individual Products (<span id="bpaSelectedCount">0</span> selected)</label>',
+        '        <input type="text" id="bpaProductSearch" placeholder="Search SKU or product name...">',
+        '        <button type="button" class="bpa-btn-sm" id="bpaClearSelBtn">Clear Selection</button>',
+        '      </div>',
+        '      <div id="bpaProductChecklist" class="bpa-checklist"></div>',
+        '    </div>',
+        '    <div class="bpa-field">',
+        '      <label for="bpaReason">Reason for Adjustment (Required)</label>',
+        '      <input type="text" id="bpaReason" placeholder="e.g. Exchange Rate Inflation / Supplier Cost Increase">',
+        '    </div>',
+        '    <div class="bpa-actions">',
+        '      <button type="button" class="bpa-btn secondary" id="bpaCancelBtn">Cancel</button>',
+        '      <button type="button" class="bpa-btn primary" id="bpaPreviewBtn"><i class="fa fa-eye"></i> Preview Changes</button>',
+        '    </div>',
+        '    <div id="bpaPreviewSection" class="bpa-preview bpa-hidden">',
+        '      <div id="bpaPreviewSummary" class="bpa-summary-bar"></div>',
+        '      <div class="bpa-table-wrap">',
+        '        <table class="bpa-table">',
+        '          <thead><tr><th>SKU</th><th>Product</th><th class="r">Old Price</th><th class="r">Adjustment</th><th class="r">New Price</th><th>Status</th></tr></thead>',
+        '          <tbody id="bpaPreviewBody"></tbody>',
+        '        </table>',
+        '      </div>',
+        '      <label class="bpa-confirm-check">',
+        '        <input type="checkbox" id="bpaConfirmCheck"> I have reviewed the old and new prices above and confirm applying this live update.',
+        '      </label>',
+        '      <div class="bpa-actions">',
+        '        <button type="button" class="bpa-btn danger" id="bpaConfirmBtn" disabled><i class="fa fa-check-circle"></i> Confirm Adjustment</button>',
+        '      </div>',
+        '    </div>',
+        '    <div id="bpaStatusMsg" class="bpa-status bpa-hidden"></div>',
+        '  </div>',
+        '  <div id="bpaHistoryPane" class="bpa-pane bpa-hidden">',
+        '    <div class="bpa-grid bpa-hist-filters">',
+        '      <div class="bpa-field"><label>Date From</label><input type="date" id="bpaHistFrom"></div>',
+        '      <div class="bpa-field"><label>Date To</label><input type="date" id="bpaHistTo"></div>',
+        '      <div class="bpa-field"><label>Product / SKU</label><input type="text" id="bpaHistProduct" placeholder="Search..."></div>',
+        '      <div class="bpa-field"><label>User</label><input type="text" id="bpaHistUser" placeholder="Username/Name"></div>',
+        '      <div class="bpa-field"><label>Type</label><select id="bpaHistType"><option value="ALL">All Types</option><option value="INCREASE">Increase</option><option value="DECREASE">Decrease</option></select></div>',
+        '      <div class="bpa-field"><label>Category</label><input type="text" id="bpaHistCat" placeholder="Category..."></div>',
+        '    </div>',
+        '    <div class="bpa-actions" style="justify-content:space-between;">',
+        '      <button type="button" class="bpa-btn secondary" id="bpaHistResetBtn">Reset Filters</button>',
+        '      <button type="button" class="bpa-btn primary" id="bpaHistLoadBtn"><i class="fa fa-search"></i> Load History</button>',
+        '    </div>',
+        '    <div class="bpa-table-wrap" style="margin-top:10px;">',
+        '      <table class="bpa-table">',
+        '        <thead><tr><th>Adj ID</th><th>Product</th><th class="r">Old</th><th class="r">New</th><th class="r">Change</th><th>Type</th><th>Reason</th><th>User</th><th>Date / Time</th></tr></thead>',
+        '        <tbody id="bpaHistoryBody"><tr><td colspan="9" style="text-align:center;color:#64748b;">Click "Load History" to view adjustments.</td></tr></tbody>',
+        '      </table>',
+        '    </div>',
+        '  </div>',
+        '</div>'
+    ].join('\n');
+    document.body.appendChild(modal);
+
+    var $ = function (id) { return document.getElementById(id); };
+
+    function setStatus(msg, type) {
+        var el = $('bpaStatusMsg');
+        el.textContent = msg;
+        el.className = 'bpa-status ' + (type || 'info');
+        el.classList.remove('bpa-hidden');
+    }
+    function hideStatus() { $('bpaStatusMsg').classList.add('bpa-hidden'); }
+
+    function isAuthorized() {
+        var u = getUser();
+        if (!u) return false;
+        return u.role === 'SUPER_ADMIN' || u.role === 'ADMIN' ||
+               (typeof hasPosPerm === 'function' && (hasPosPerm('pos.price_adjust') || hasPosPerm('pos.restock')));
+    }
+
+    function openBpaModal() {
+        var u = getUser();
+        if (!u) { alert('Please sign in to POS first.'); return; }
+        if (!isAuthorized()) { alert('Access denied: Only authorized Admin / Manager accounts can adjust bulk prices.'); return; }
+        if (!$('bpaEffectiveDate').value) {
+            $('bpaEffectiveDate').value = new Date().toLocaleDateString('en-CA');
+        }
+        populateScopeOptions();
+        renderProductChecklist();
+        resetPreview();
+        hideStatus();
+        modal.classList.add('open');
+    }
+
+    function closeBpaModal() { modal.classList.remove('open'); }
+
+    function resetPreview() {
+        state.previewRows = [];
+        state.previewBlocked = false;
+        state.idemKey = null;
+        $('bpaPreviewSection').classList.add('bpa-hidden');
+        $('bpaConfirmCheck').checked = false;
+        $('bpaConfirmBtn').disabled = true;
+    }
+
+    function populateScopeOptions() {
+        var prods = getProds().filter(function (p) { return !p.is_deleted; });
+        var types = {}, cats = {};
+        prods.forEach(function (p) {
+            if (p.type) types[String(p.type).trim()] = true;
+            if (p.category) cats[String(p.category).trim()] = true;
+        });
+        $('bpaTypeSelect').innerHTML = Object.keys(types).sort().map(function (t) {
+            return '<option value="' + esc(t) + '">' + esc(t) + '</option>';
+        }).join('');
+        $('bpaCatSelect').innerHTML = Object.keys(cats).sort().map(function (c) {
+            return '<option value="' + esc(c) + '">' + esc(c) + '</option>';
+        }).join('');
+    }
+
+    function renderProductChecklist() {
+        var q = ($('bpaProductSearch').value || '').toLowerCase().trim();
+        var list = getProds().filter(function (p) {
+            if (p.is_deleted) return false;
+            if (!q) return true;
+            return String(p.sku || '').toLowerCase().includes(q) || String(p.name || '').toLowerCase().includes(q);
+        });
+        $('bpaProductChecklist').innerHTML = list.map(function (p) {
+            var checked = state.selectedIds[p.id] ? 'checked' : '';
+            return '<label class="bpa-check-row"><input type="checkbox" data-pid="' + p.id + '" ' + checked + '>' +
+                   '<span><code>' + esc(p.sku || 'NO-SKU') + '</code> ' + esc(p.name) + '</span>' +
+                   '<strong>' + fmt(p.price) + '</strong></label>';
+        }).join('') || '<div style="padding:10px;color:#64748b;">No matching products.</div>';
+        $('bpaSelectedCount').textContent = String(Object.keys(state.selectedIds).filter(function (k) { return state.selectedIds[k]; }).length);
+    }
+
+    function getSelectedIdsArray() {
+        return Object.keys(state.selectedIds).filter(function (k) { return state.selectedIds[k]; }).map(Number);
+    }
+
+    async function previewAdjustment() {
+        hideStatus();
+        resetPreview();
+        var sb = getSb();
+        if (!sb) { setStatus('Supabase client not ready.', 'err'); return; }
+
+        var scope = $('bpaScope').value;
+        var adjType = $('bpaAdjType').value;
+        var amount = Math.floor(Number($('bpaAmount').value));
+        var reason = ($('bpaReason').value || '').trim();
+        var selIds = scope === 'SELECTED' ? getSelectedIdsArray() : [];
+        var scopeVal = scope === 'TYPE' ? $('bpaTypeSelect').value : (scope === 'CATEGORY' ? $('bpaCatSelect').value : null);
+
+        if (!(amount > 0)) { setStatus('Please enter a valid positive MMK adjustment amount.', 'err'); return; }
+        if (!reason) { setStatus('Please enter a reason for this price adjustment.', 'err'); return; }
+        if (scope === 'SELECTED' && selIds.length === 0) { setStatus('Please select at least one product.', 'err'); return; }
+
+        setStatus('Loading live preview from Supabase...', 'info');
+        var res = await sb.rpc('rpc_preview_bulk_price_adjustment', {
+            p_scope: scope,
+            p_scope_value: scopeVal,
+            p_product_ids: selIds.length ? selIds : null,
+            p_adjustment_type: adjType,
+            p_amount: amount
+        });
+        if (res.error || !res.data || !res.data.success) {
+            setStatus('Preview failed: ' + ((res.data && res.data.error) || (res.error ? res.error.message : 'RPC error')), 'err');
+            return;
+        }
+
+        var rows = res.data.rows || [];
+        var negCount = Number(res.data.negative_count || 0);
+        state.previewRows = rows;
+        state.previewBlocked = negCount > 0 || rows.length === 0;
+        state.idemKey = makeIdemKey();
+
+        var scopeLabel = scope === 'ALL' ? 'All Eligible Products' : (scope === 'SELECTED' ? selIds.length + ' Selected Product(s)' : scope + ': ' + scopeVal);
+        $('bpaPreviewSummary').innerHTML =
+            '<strong>Scope:</strong> ' + esc(scopeLabel) +
+            ' &nbsp;|&nbsp; <strong>Affected:</strong> ' + rows.length + ' product(s)' +
+            ' &nbsp;|&nbsp; <strong>Change:</strong> ' + (adjType === 'INCREASE' ? '+' : '-') + amount.toLocaleString() + ' MMK' +
+            (negCount > 0 ? ' &nbsp;|&nbsp; <span style="color:#dc2626;"><strong>BLOCKED: ' + negCount + ' negative price(s)!</strong></span>' : '');
+
+        $('bpaPreviewBody').innerHTML = rows.map(function (r) {
+            var bad = Number(r.new_price) < 0;
+            var sign = r.adjustment_type === 'INCREASE' ? '+' : '-';
+            return '<tr class="' + (bad ? 'bpa-row-bad' : '') + '">' +
+                '<td><code>' + esc(r.sku) + '</code></td>' +
+                '<td>' + esc(r.name) + '</td>' +
+                '<td class="r">' + Number(r.old_price).toLocaleString() + '</td>' +
+                '<td class="r">' + sign + Number(r.amount).toLocaleString() + '</td>' +
+                '<td class="r"><strong>' + Number(r.new_price).toLocaleString() + '</strong></td>' +
+                '<td>' + (bad ? '<span class="bpa-badge-bad">Negative!</span>' : '<span class="bpa-badge-ok">OK</span>') + '</td>' +
+                '</tr>';
+        }).join('') || '<tr><td colspan="6" style="text-align:center;color:#64748b;">No eligible products match this scope.</td></tr>';
+
+        $('bpaPreviewSection').classList.remove('bpa-hidden');
+        hideStatus();
+        if (state.previewBlocked) {
+            setStatus(negCount > 0 ? 'Adjustment blocked: one or more products would drop below 0 MMK.' : 'No eligible products found.', 'err');
+        }
+    }
+
+    async function confirmAdjustment() {
+        if (state.previewBlocked || !$('bpaConfirmCheck').checked) return;
+        var sb = getSb();
+        var u = getUser();
+        if (!sb || !u) return;
+
+        var scope = $('bpaScope').value;
+        var adjType = $('bpaAdjType').value;
+        var amount = Math.floor(Number($('bpaAmount').value));
+        var reason = ($('bpaReason').value || '').trim();
+        var effDate = $('bpaEffectiveDate').value || new Date().toLocaleDateString('en-CA');
+        var selIds = scope === 'SELECTED' ? getSelectedIdsArray() : [];
+        var scopeVal = scope === 'TYPE' ? $('bpaTypeSelect').value : (scope === 'CATEGORY' ? $('bpaCatSelect').value : null);
+
+        if (!confirm('Apply ' + adjType + ' of ' + amount.toLocaleString() + ' MMK to ' + state.previewRows.length + ' product(s) live in Supabase?')) return;
+
+        var btn = $('bpaConfirmBtn');
+        btn.disabled = true;
+        setStatus('Applying atomic price update in Supabase...', 'info');
+
+        var res = await sb.rpc('rpc_apply_bulk_price_adjustment', {
+            p_scope: scope,
+            p_scope_value: scopeVal,
+            p_product_ids: selIds.length ? selIds : null,
+            p_adjustment_type: adjType,
+            p_amount: amount,
+            p_reason: reason,
+            p_effective_date: effDate,
+            p_actor_name: u.display_name || u.username || 'Admin',
+            p_idempotency_key: state.idemKey || makeIdemKey()
+        });
+
+        if (res.error || !res.data || !res.data.success) {
+            setStatus('Adjustment failed (no prices changed): ' + ((res.data && res.data.error) || (res.error ? res.error.message : 'RPC error')), 'err');
+            btn.disabled = false;
+            return;
+        }
+
+        setStatus((res.data.duplicate ? 'Already applied earlier. ' : '') + 'Updated ' + res.data.affected_count + ' product(s) live in Supabase! Batch ID: ' + res.data.batch_code, 'ok');
+        resetPreview();
+        if (typeof refreshPosData === 'function') await refreshPosData();
+    }
+
+    async function loadHistory() {
+        var sb = getSb();
+        if (!sb) return;
+        var res = await sb.rpc('rpc_get_price_adjustment_history', {
+            p_date_from: $('bpaHistFrom').value || null,
+            p_date_to: $('bpaHistTo').value || null,
+            p_product: ($('bpaHistProduct').value || '').trim() || null,
+            p_user: ($('bpaHistUser').value || '').trim() || null,
+            p_type: $('bpaHistType').value || 'ALL',
+            p_category: ($('bpaHistCat').value || '').trim() || null,
+            p_limit: 300
+        });
+        var tbody = $('bpaHistoryBody');
+        if (res.error || !res.data || !res.data.success) {
+            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#dc2626;">Failed to load history: ' + esc((res.data && res.data.error) || (res.error ? res.error.message : 'Error')) + '</td></tr>';
+            return;
+        }
+        var rows = res.data.rows || [];
+        if (!rows.length) {
+            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#64748b;">No price adjustment history found.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = rows.map(function (r) {
+            var sign = r.adjustment_type === 'INCREASE' ? '+' : '-';
+            var color = r.adjustment_type === 'INCREASE' ? '#16a34a' : '#dc2626';
+            return '<tr>' +
+                '<td><code>' + esc(r.batch_code) + '</code></td>' +
+                '<td><code>' + esc(r.product_sku) + '</code> ' + esc(r.product_name) + '</td>' +
+                '<td class="r">' + Number(r.old_price).toLocaleString() + '</td>' +
+                '<td class="r"><strong>' + Number(r.new_price).toLocaleString() + '</strong></td>' +
+                '<td class="r" style="color:' + color + ';font-weight:700;">' + sign + Number(r.adjustment_amount).toLocaleString() + '</td>' +
+                '<td>' + esc(r.adjustment_type) + '</td>' +
+                '<td>' + esc(r.reason) + '</td>' +
+                '<td>' + esc(r.actor_name) + '</td>' +
+                '<td><small>' + esc(new Date(r.created_at).toLocaleString()) + '</small></td>' +
+                '</tr>';
+        }).join('');
+    }
+
+    $('bpaCloseBtn').addEventListener('click', closeBpaModal);
+    $('bpaCancelBtn').addEventListener('click', closeBpaModal);
+    modal.querySelectorAll('.bpa-tab').forEach(function (t) {
+        t.addEventListener('click', function () {
+            modal.querySelectorAll('.bpa-tab').forEach(function (x) { x.classList.remove('active'); });
+            t.classList.add('active');
+            var isHist = t.getAttribute('data-bpa-tab') === 'history';
+            $('bpaAdjustPane').classList.toggle('bpa-hidden', isHist);
+            $('bpaHistoryPane').classList.toggle('bpa-hidden', !isHist);
+            if (isHist) loadHistory();
+        });
+    });
+    $('bpaScope').addEventListener('change', function () {
+        var s = $('bpaScope').value;
+        $('bpaTypeWrap').classList.toggle('bpa-hidden', s !== 'TYPE');
+        $('bpaCatWrap').classList.toggle('bpa-hidden', s !== 'CATEGORY');
+        $('bpaProductPickerWrap').classList.toggle('bpa-hidden', s !== 'SELECTED');
+        resetPreview();
+    });
+    $('bpaProductSearch').addEventListener('input', renderProductChecklist);
+    $('bpaProductChecklist').addEventListener('change', function (e) {
+        if (e.target && e.target.getAttribute('data-pid')) {
+            state.selectedIds[e.target.getAttribute('data-pid')] = e.target.checked;
+            $('bpaSelectedCount').textContent = String(getSelectedIdsArray().length);
+            resetPreview();
+        }
+    });
+    $('bpaClearSelBtn').addEventListener('click', function () {
+        state.selectedIds = {};
+        renderProductChecklist();
+        resetPreview();
+    });
+    ['bpaAdjType', 'bpaAmount', 'bpaTypeSelect', 'bpaCatSelect'].forEach(function (id) {
+        $(id).addEventListener('change', resetPreview);
+    });
+    $('bpaPreviewBtn').addEventListener('click', previewAdjustment);
+    $('bpaConfirmCheck').addEventListener('change', function () {
+        $('bpaConfirmBtn').disabled = state.previewBlocked || !$('bpaConfirmCheck').checked;
+    });
+    $('bpaConfirmBtn').addEventListener('click', confirmAdjustment);
+    $('bpaHistLoadBtn').addEventListener('click', loadHistory);
+    $('bpaHistResetBtn').addEventListener('click', function () {
+        ['bpaHistFrom', 'bpaHistTo', 'bpaHistProduct', 'bpaHistUser', 'bpaHistCat'].forEach(function (id) { $(id).value = ''; });
+        $('bpaHistType').value = 'ALL';
+        loadHistory();
+    });
+
+    injectMenuButton();
+    setTimeout(injectMenuButton, 800);
+})();
+</script>
 </body>
 </html>
