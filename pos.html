@@ -1,1581 +1,874 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Ko Soe Love Pets POS v8.8</title>
-  <style>
-    /* ============================================
-       CSS Variables & Design Tokens
-       ============================================ */
-    :root {
-      --header-height: 58px;
-      --pink-start: #ff6f96;
-      --pink-mid: #fa709a;
-      --pink-end: #f472b6;
-      --pink-accent: #f43f72;
-      --pink-soft: #fff1f5;
-      --pink-hover: #ffe4ec;
-      --nav-bg: #2c3e50;
-      --nav-bg-hover: #34495e;
-      --nav-border: rgba(255, 255, 255, 0.08);
-      --canvas-bg: #f4f6fb;
-      --card-bg: #ffffff;
-      --text-main: #1e293b;
-      --text-muted: #64748b;
-      --border-light: #e2e8f0;
-      --danger: #dc2626;
-      --danger-bg: #fee2e2;
-      --success: #059669;
-      --success-bg: #d1fae5;
-      --warn: #b45309;
-      --warn-bg: #fef3c7;
-      --radius-sm: 8px;
-      --radius-md: 12px;
-      --radius-lg: 16px;
-      --radius-pill: 9999px;
-      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
-      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
-      --shadow-lg: 0 12px 30px rgba(15, 23, 42, 0.18);
-      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    html, body {
-      height: 100%;
-      font-family: var(--font-sans);
-      background-color: var(--canvas-bg);
-      color: var(--text-main);
-      -webkit-font-smoothing: antialiased;
-      overflow-x: hidden;
-    }
-
-    button, input, select {
-      font-family: inherit;
-    }
-
-    /* ============================================
-       1. Slim Single-Row Pink Header
-       ============================================ */
-    .pos-header {
-      position: sticky;
-      top: 0;
-      z-index: 1000;
-      height: var(--header-height);
-      background: linear-gradient(90deg, var(--pink-start) 0%, var(--pink-mid) 50%, var(--pink-end) 100%);
-      color: #ffffff;
-      box-shadow: 0 2px 10px rgba(244, 63, 114, 0.28);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 14px;
-      gap: 12px;
-    }
-
-    .header-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-      flex-shrink: 0;
-    }
-
-    /* Three-bar Hamburger Button (Upper-Left Corner) */
-    .hamburger-btn {
-      width: 40px;
-      height: 40px;
-      border: none;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.14);
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      padding: 8px;
-      transition: background-color 0.2s ease, transform 0.15s ease;
-      flex-shrink: 0;
-    }
-
-    .hamburger-btn:hover,
-    .hamburger-btn:focus-visible {
-      background: rgba(255, 255, 255, 0.26);
-      outline: none;
-    }
-
-    .hamburger-btn[aria-expanded="true"] {
-      background: rgba(255, 255, 255, 0.3);
-    }
-
-    .hamburger-bar {
-      display: block;
-      width: 22px;
-      height: 2.5px;
-      background-color: #ffffff;
-      border-radius: 2px;
-      transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
-      transform-origin: center;
-    }
-
-    /* Animate ≡ into × when expanded */
-    .hamburger-btn[aria-expanded="true"] .hamburger-bar:nth-child(1) {
-      transform: translateY(7.5px) rotate(45deg);
-    }
-    .hamburger-btn[aria-expanded="true"] .hamburger-bar:nth-child(2) {
-      opacity: 0;
-      transform: scaleX(0);
-    }
-    .hamburger-btn[aria-expanded="true"] .hamburger-bar:nth-child(3) {
-      transform: translateY(-7.5px) rotate(-45deg);
-    }
-
-    .brand-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      white-space: nowrap;
-    }
-
-    .brand-paw {
-      width: 22px;
-      height: 22px;
-      fill: #ffffff;
-      flex-shrink: 0;
-    }
-
-    .brand-title {
-      font-size: 1.08rem;
-      font-weight: 800;
-      letter-spacing: -0.01em;
-      color: #ffffff;
-    }
-
-    .brand-version {
-      font-size: 0.7rem;
-      font-weight: 700;
-      background: rgba(255, 255, 255, 0.26);
-      color: #ffffff;
-      padding: 2px 8px;
-      border-radius: var(--radius-pill);
-      letter-spacing: 0.02em;
-    }
-
-    /* Right Header Utility Pills */
-    .header-right {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      overflow-x: auto;
-      scrollbar-width: none;
-      padding: 4px 0;
-    }
-    .header-right::-webkit-scrollbar {
-      display: none;
-    }
-
-    .hdr-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      height: 32px;
-      padding: 0 11px;
-      border-radius: var(--radius-pill);
-      font-size: 0.76rem;
-      font-weight: 700;
-      border: none;
-      cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
-      transition: transform 0.12s ease, opacity 0.15s ease, box-shadow 0.15s ease;
-    }
-
-    .hdr-pill:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
-    }
-
-    .hdr-pill svg {
-      width: 14px;
-      height: 14px;
-      flex-shrink: 0;
-    }
-
-    .pill-shift {
-      background: #fef3c7;
-      color: #78350f;
-    }
-
-    .pill-admin {
-      background: rgba(131, 24, 67, 0.35);
-      color: #ffffff;
-    }
-
-    .pill-alerts {
-      background: #ffffff;
-      color: #991b1b;
-    }
-
-    .pill-logout {
-      background: #ffffff;
-      color: #e11d48;
-    }
-
-    .pill-lang {
-      height: 32px;
-      padding: 0 10px;
-      border-radius: var(--radius-sm);
-      border: none;
-      background: #ffffff;
-      color: #1e293b;
-      font-size: 0.76rem;
-      font-weight: 600;
-      cursor: pointer;
-      outline: none;
-      flex-shrink: 0;
-    }
-
-    .pill-storefront {
-      background: #ffffff;
-      color: #e11d48;
-    }
-
-    /* ============================================
-       2. Vertical Navigation Menu (DesignX Style)
-       ============================================ */
-    .nav-backdrop {
-      position: fixed;
-      top: var(--header-height);
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: rgba(15, 23, 42, 0.45);
-      backdrop-filter: blur(2px);
-      z-index: 980;
-      opacity: 0;
-      visibility: hidden;
-      transition: opacity 0.25s ease, visibility 0.25s ease;
-    }
-
-    .nav-backdrop.open {
-      opacity: 1;
-      visibility: visible;
-    }
-
-    .nav-drawer {
-      position: fixed;
-      top: var(--header-height);
-      left: 0;
-      bottom: 0;
-      width: 260px;
-      max-width: 85vw;
-      background: var(--nav-bg);
-      color: #e2e8f0;
-      z-index: 990;
-      box-shadow: var(--shadow-lg);
-      transform: translateX(-100%);
-      opacity: 0;
-      pointer-events: none;
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
-      display: flex;
-      flex-direction: column;
-      overflow-y: auto;
-    }
-
-    .nav-drawer.open {
-      transform: translateX(0);
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    .nav-drawer-header {
-      padding: 16px 20px 12px;
-      font-size: 0.68rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: #94a3b8;
-      border-bottom: 1px solid var(--nav-border);
-    }
-
-    /* Preserving required classes: .pos-nav-tabs.v88-nav-tabs, .pos-tab-btn, .v88-nav-badge */
-    .pos-nav-tabs.v88-nav-tabs {
-      display: flex;
-      flex-direction: column;
-      padding: 10px 0;
-      gap: 2px;
-    }
-
-    .pos-tab-btn {
-      position: relative;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      width: 100%;
-      padding: 14px 20px;
-      border: none;
-      border-left: 4px solid transparent;
-      background: transparent;
-      color: #cbd5e1;
-      font-size: 0.92rem;
-      font-weight: 600;
-      text-align: left;
-      cursor: pointer;
-      transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
-    }
-
-    .pos-tab-btn svg {
-      width: 18px;
-      height: 18px;
-      flex-shrink: 0;
-      opacity: 0.85;
-    }
-
-    .pos-tab-btn:hover {
-      background: var(--nav-bg-hover);
-      color: #ffffff;
-    }
-
-    .pos-tab-btn.active {
-      background: rgba(255, 111, 150, 0.14);
-      color: #ff8fb1;
-      border-left-color: var(--pink-start);
-    }
-
-    .pos-tab-btn.active svg {
-      opacity: 1;
-      color: #ff8fb1;
-    }
-
-    .pos-tab-label {
-      flex: 1;
-    }
-
-    .v88-nav-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 22px;
-      height: 22px;
-      padding: 0 6px;
-      border-radius: var(--radius-pill);
-      background: #ef4444;
-      color: #ffffff;
-      font-size: 0.72rem;
-      font-weight: 800;
-      line-height: 1;
-      box-shadow: 0 1px 4px rgba(239, 68, 68, 0.5);
-    }
-
-    .nav-drawer-footer {
-      margin-top: auto;
-      padding: 14px 20px;
-      border-top: 1px solid var(--nav-border);
-      font-size: 0.72rem;
-      color: #64748b;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    /* ============================================
-       3. Alert Banner
-       ============================================ */
-    .alert-banner {
-      background: #fff5f5;
-      border-bottom: 2px solid var(--danger);
-      padding: 10px 18px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .alert-banner.hidden {
-      display: none;
-    }
-
-    .alert-banner-text {
-      color: #991b1b;
-      font-size: 0.85rem;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-    }
-
-    .alert-banner-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .btn-view-alerts {
-      background: var(--danger);
-      color: #ffffff;
-      border: none;
-      border-radius: var(--radius-sm);
-      padding: 7px 14px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: background-color 0.15s ease;
-    }
-
-    .btn-view-alerts:hover {
-      background: #b91c1c;
-    }
-
-    .btn-dismiss {
-      background: #fee2e2;
-      color: #991b1b;
-      border: none;
-      border-radius: var(--radius-sm);
-      padding: 7px 14px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: background-color 0.15s ease;
-    }
-
-    .btn-dismiss:hover {
-      background: #fecaca;
-    }
-
-    /* Subtle Active Tab Breadcrumb (shown on non-Register tabs) */
-    .section-breadcrumb {
-      display: none;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 20px 0;
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      font-weight: 600;
-    }
-    .section-breadcrumb.visible {
-      display: flex;
-    }
-    .section-breadcrumb strong {
-      color: var(--pink-accent);
-    }
-
-    /* ============================================
-       4. Main Workspace & Views
-       ============================================ */
-    .workspace {
-      padding: 16px;
-      max-width: 1600px;
-      margin: 0 auto;
-    }
-
-    .view-panel {
-      display: none;
-    }
-    .view-panel.active {
-      display: block;
-    }
-
-    /* Register Two-Column Layout */
-    .register-layout {
-      display: grid;
-      grid-template-columns: minmax(0, 65%) minmax(310px, 35%);
-      gap: 16px;
-      align-items: start;
-    }
-
-    .panel-card {
-      background: var(--card-bg);
-      border-radius: var(--radius-lg);
-      box-shadow: var(--shadow-sm);
-      border: 1px solid #e8edf5;
-      padding: 16px;
-    }
-
-    /* Search & Refresh */
-    .search-row {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    .search-input {
-      flex: 1;
-      height: 44px;
-      padding: 0 16px;
-      border-radius: var(--radius-md);
-      border: 1.5px solid var(--border-light);
-      font-size: 0.9rem;
-      color: var(--text-main);
-      outline: none;
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
-    }
-
-    .search-input:focus {
-      border-color: var(--pink-start);
-      box-shadow: 0 0 0 3px rgba(255, 111, 150, 0.18);
-    }
-
-    .btn-refresh {
-      width: 44px;
-      height: 44px;
-      border-radius: var(--radius-md);
-      border: 1.5px solid var(--border-light);
-      background: #f8fafc;
-      color: #475569;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      flex-shrink: 0;
-      transition: background-color 0.15s ease, color 0.15s ease;
-    }
-
-    .btn-refresh:hover {
-      background: #f1f5f9;
-      color: var(--text-main);
-    }
-
-    /* Category Filter Pills */
-    .category-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 16px;
-    }
-
-    .cat-pill {
-      padding: 7px 14px;
-      border-radius: var(--radius-pill);
-      border: 1px solid var(--border-light);
-      background: #ffffff;
-      color: #334155;
-      font-size: 0.78rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .cat-pill:hover {
-      border-color: #fda4af;
-      background: var(--pink-soft);
-    }
-
-    .cat-pill.active {
-      background: var(--pink-start);
-      border-color: var(--pink-start);
-      color: #ffffff;
-      box-shadow: 0 2px 8px rgba(255, 111, 150, 0.35);
-    }
-
-    /* 4-Column Responsive Product Grid */
-    .product-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-    }
-
-    .product-card {
-      background: #ffffff;
-      border: 1.5px solid #e8edf5;
-      border-radius: 14px;
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      cursor: pointer;
-      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
-      position: relative;
-      user-select: none;
-    }
-
-    .product-card:hover:not(.out-of-stock) {
-      transform: translateY(-2px);
-      border-color: #fda4af;
-      box-shadow: 0 6px 16px rgba(244, 63, 114, 0.12);
-    }
-
-    .product-card:active:not(.out-of-stock) {
-      transform: translateY(0);
-    }
-
-    .product-card.out-of-stock {
-      opacity: 0.58;
-      cursor: not-allowed;
-      background: #f8fafc;
-    }
-
-    .card-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 4px;
-    }
-
-    .sku-badge {
-      font-size: 0.68rem;
-      font-weight: 800;
-      color: #334155;
-      background: #f1f5f9;
-      padding: 2px 7px;
-      border-radius: 6px;
-    }
-
-    .stock-pill {
-      font-size: 0.68rem;
-      font-weight: 800;
-      padding: 2px 7px;
-      border-radius: var(--radius-pill);
-      white-space: nowrap;
-    }
-
-    .stock-pill.green {
-      background: var(--success-bg);
-      color: var(--success);
-    }
-    .stock-pill.amber {
-      background: var(--warn-bg);
-      color: var(--warn);
-    }
-    .stock-pill.red {
-      background: var(--danger-bg);
-      color: var(--danger);
-    }
-
-    .product-thumb {
-      height: 92px;
-      border-radius: 10px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 8px;
-      text-align: center;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .product-thumb .thumb-brand {
-      font-size: 0.65rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      opacity: 0.85;
-      margin-top: 4px;
-    }
-
-    .product-name {
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--text-main);
-      line-height: 1.3;
-      min-height: 2.1em;
-    }
-
-    .card-bottom {
-      margin-top: auto;
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 4px;
-      flex-wrap: wrap;
-    }
-
-    .product-price {
-      font-size: 0.84rem;
-      font-weight: 800;
-      color: var(--pink-accent);
-    }
-
-    .product-exp {
-      font-size: 0.66rem;
-      color: var(--text-muted);
-      font-weight: 600;
-    }
-
-    /* Sticky Current Receipt Panel */
-    .receipt-panel {
-      position: sticky;
-      top: calc(var(--header-height) + 16px);
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .receipt-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border-light);
-    }
-
-    .receipt-title {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 1.02rem;
-      font-weight: 800;
-      color: var(--text-main);
-    }
-
-    .btn-clear {
-      background: #fee2e2;
-      color: #dc2626;
-      border: none;
-      border-radius: var(--radius-sm);
-      padding: 5px 12px;
-      font-size: 0.74rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .btn-clear:hover {
-      background: #fecaca;
-    }
-
-    .receipt-items {
-      min-height: 120px;
-      max-height: 260px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .receipt-empty {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #64748b;
-      font-size: 0.86rem;
-      font-weight: 600;
-      padding: 28px 12px;
-      text-align: center;
-    }
-
-    .cart-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 8px 10px;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-    }
-
-    .cart-row-info {
-      min-width: 0;
-      flex: 1;
-    }
-
-    .cart-row-name {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--text-main);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .cart-row-price {
-      font-size: 0.7rem;
-      color: var(--text-muted);
-      font-weight: 600;
-    }
-
-    .cart-qty-ctrl {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .qty-btn {
-      width: 24px;
-      height: 24px;
-      border-radius: 6px;
-      border: 1px solid var(--border-light);
-      background: #ffffff;
-      color: var(--text-main);
-      font-weight: 800;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .qty-btn:hover {
-      background: var(--pink-soft);
-      border-color: #fda4af;
-    }
-
-    .qty-val {
-      min-width: 18px;
-      text-align: center;
-      font-size: 0.8rem;
-      font-weight: 800;
-    }
-
-    .form-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .field-group {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .field-label {
-      font-size: 0.72rem;
-      font-weight: 700;
-      color: #475569;
-    }
-
-    .field-control {
-      height: 38px;
-      padding: 0 10px;
-      border-radius: var(--radius-sm);
-      border: 1.5px solid var(--border-light);
-      background: #ffffff;
-      color: var(--text-main);
-      font-size: 0.82rem;
-      font-weight: 600;
-      outline: none;
-    }
-
-    .field-control:focus {
-      border-color: var(--pink-start);
-    }
-
-    .totals-box {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .total-row {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: #334155;
-    }
-
-    .grand-total-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      padding-top: 8px;
-      margin-top: 2px;
-      border-top: 1px dashed #cbd5e1;
-      font-size: 1.1rem;
-      font-weight: 800;
-      color: var(--pink-accent);
-    }
-
-    .btn-checkout {
-      width: 100%;
-      height: 44px;
-      border: none;
-      border-radius: 12px;
-      background: linear-gradient(90deg, var(--pink-start), var(--pink-end));
-      color: #ffffff;
-      font-size: 0.92rem;
-      font-weight: 800;
-      cursor: pointer;
-      box-shadow: 0 4px 12px rgba(244, 63, 114, 0.28);
-      transition: transform 0.15s ease, opacity 0.15s ease;
-    }
-    .btn-checkout:hover {
-      transform: translateY(-1px);
-    }
-
-    /* Placeholder Views for Other 5 Tabs */
-    .placeholder-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 14px;
-      margin-top: 16px;
-    }
-
-    .stat-card {
-      background: #ffffff;
-      border: 1px solid #e8edf5;
-      border-radius: 14px;
-      padding: 18px;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .stat-label {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--text-muted);
-      margin-bottom: 6px;
-    }
-
-    .stat-value {
-      font-size: 1.4rem;
-      font-weight: 800;
-      color: var(--text-main);
-    }
-
-    .toast {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background: #1e293b;
-      color: #ffffff;
-      padding: 10px 16px;
-      border-radius: 10px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      box-shadow: var(--shadow-lg);
-      opacity: 0;
-      transform: translateY(10px);
-      pointer-events: none;
-      transition: all 0.22s ease;
-      z-index: 1200;
-    }
-    .toast.show {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    /* ============================================
-       Responsive Breakpoints
-       ============================================ */
-    @media (max-width: 1180px) {
-      .product-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-    }
-
-    @media (max-width: 960px) {
-      .register-layout {
-        grid-template-columns: 1fr;
-      }
-      .receipt-panel {
-        position: static;
-      }
-    }
-
-    @media (max-width: 640px) {
-      .product-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      .brand-title {
-        font-size: 0.94rem;
-      }
-      .nav-drawer {
-        width: 280px;
-      }
-      .form-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ko Soe Love Pets — POS Terminal (v8.8)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Noto+Sans+Myanmar:wght@400;500;700&family=Padauk:wght@400;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="kosoelovepets_pos_v88_sync.css?v=8.8">
+    <link rel="stylesheet" href="pos.css?v=8.8">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 
-  <!-- ============================================
-       1. Sticky Single-Row Pink Header
-       ============================================ -->
-  <header class="pos-header" id="posHeader">
-    <div class="header-left">
-      <!-- FIRST element at far upper-left corner: Three-bar Hamburger Menu -->
-      <button
-        type="button"
-        class="hamburger-btn"
-        id="hamburgerBtn"
-        aria-label="Toggle Navigation Menu"
-        aria-expanded="false"
-        aria-controls="navDrawer"
-      >
-        <span class="hamburger-bar"></span>
-        <span class="hamburger-bar"></span>
-        <span class="hamburger-bar"></span>
-      </button>
+    <!-- Top Navigation Bar -->
+    <header class="pos-topbar v88-topbar" id="posTopbar">
+        <div class="pos-topbar-row1">
+            <div class="pos-brand">
+                <h1>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-4px; margin-right:4px;" aria-hidden="true">
+                        <circle cx="6.5" cy="8.5" r="2.2"/><circle cx="10.2" cy="5.8" r="2.2"/>
+                        <circle cx="14.5" cy="6.2" r="2.2"/><circle cx="17.8" cy="9.2" r="2.1"/>
+                        <path d="M12 11.2c-3.1 0-5.8 2.2-6.2 4.8-.3 1.8 1.1 3.2 2.9 3.2 1.2 0 2.1-.5 3.3-.5s2.1.5 3.3.5c1.8 0 3.2-1.4 2.9-3.2-.4-2.6-3.1-4.8-6.2-4.8z"/>
+                    </svg>
+                    <span data-i18n="pos_title">Ko Soe Love Pets POS</span>
+                </h1>
+                <span class="ver-badge">v8.8</span>
+            </div>
 
-      <!-- Brand Logo & Version -->
-      <div class="brand-group">
-        <svg class="brand-paw" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 13.5c-2.6 0-5.2 2.1-5.2 4.6 0 1.9 1.4 2.9 3.1 2.9 1 0 1.6-.4 2.1-.4s1.1.4 2.1.4c1.7 0 3.1-1 3.1-2.9 0-2.5-2.6-4.6-5.2-4.6zM6.5 11.2c1.2 0 2.1-1.2 2.1-2.6S7.7 6 6.5 6 4.4 7.2 4.4 8.6s.9 2.6 2.1 2.6zm11 0c1.2 0 2.1-1.2 2.1-2.6S18.7 6 17.5 6s-2.1 1.2-2.1 2.6.9 2.6 2.1 2.6zM10 8.5c1.1 0 2-1.3 2-2.8S11.1 3 10 3 8 4.2 8 5.7s.9 2.8 2 2.8zm4 0c1.1 0 2-1.3 2-2.8S15.1 3 14 3s-2 1.2-2 2.7.9 2.8 2 2.8z"/>
-        </svg>
-        <span class="brand-title">Ko Soe Love Pets POS</span>
-        <span class="brand-version">v8.8</span>
-      </div>
-    </div>
+            <div class="pos-top-right-account">
+                <button type="button" class="cashier-chip hidden" id="posShiftChip" onclick="switchPosTab('shifts')" title="Open Register Shifts &amp; Cash Drawer" style="cursor:pointer; border:none;"></button>
+                <span class="cashier-chip hidden" id="posCashierChip"></span>
+                <button type="button" id="posAlertsChip" class="hidden" onclick="openAlertsModal()" title="View Low Stock, Expiry &amp; Pending PO Alerts" style="background:#fee2e2; color:#991b1b; border:none; border-radius:999px; padding:6px 12px; font-weight:800; cursor:pointer; font-size:12px;">
+                    <i class="fa fa-bell"></i> <span data-i18n="btn_alerts">Alerts</span> <span id="posAlertsBadge">0</span>
+                </button>
+                <button type="button" class="btn-top danger pos-logout-icon-btn hidden" id="posLogoutBtn" onclick="posLogout()" title="Logout">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                        <polyline points="16 17 21 12 16 7"/>
+                        <line x1="21" y1="12" x2="9" y2="12"/>
+                    </svg>
+                    <span class="logout-text" data-i18n="btn_logout">Logout</span>
+                </button>
+            </div>
+        </div>
 
-    <!-- Right Utility Pills -->
-    <div class="header-right">
-      <button type="button" class="hdr-pill pill-shift" onclick="showToast('Shift drawer is currently closed')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>
-        No Shift
-      </button>
-
-      <button type="button" class="hdr-pill pill-admin" onclick="showToast('Logged in as Super Admin (Ko Soe)')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
-        Super Admin (Ko Soe)
-      </button>
-
-      <button type="button" class="hdr-pill pill-alerts" onclick="showToast('582 active stock & PO alerts')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-        Alerts 582
-      </button>
-
-      <button type="button" class="hdr-pill pill-logout" onclick="showToast('Logout clicked')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-        Logout
-      </button>
-
-      <select class="pill-lang" aria-label="Language" onchange="showToast('Language set to ' + this.value)">
-        <option value="English">English</option>
-        <option value="Myanmar">Myanmar</option>
-      </select>
-
-      <button type="button" class="hdr-pill pill-storefront" onclick="showToast('Opening customer storefront preview')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1-5h16l1 5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M9 20v-6h6v6"/></svg>
-        Storefront
-      </button>
-    </div>
-  </header>
-
-  <!-- ============================================
-       2. Upper-Left Vertical Navigation Menu
-       ============================================ -->
-  <div class="nav-backdrop" id="navBackdrop"></div>
-
-  <aside class="nav-drawer" id="navDrawer" aria-label="Main POS Navigation">
-    <div class="nav-drawer-header">POS Navigation</div>
-
-    <nav class="pos-nav-tabs v88-nav-tabs" role="tablist">
-      <button type="button" class="pos-tab-btn active" data-tab="register" role="tab" aria-selected="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-        <span class="pos-tab-label">Register</span>
-      </button>
-
-      <button type="button" class="pos-tab-btn" data-tab="stock-in" role="tab" aria-selected="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-        <span class="pos-tab-label">Stock-In / Adjust</span>
-      </button>
-
-      <button type="button" class="pos-tab-btn" data-tab="sales-ledger" role="tab" aria-selected="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-        <span class="pos-tab-label">Sales &amp; Ledger</span>
-      </button>
-
-      <button type="button" class="pos-tab-btn" data-tab="shifts-drawer" role="tab" aria-selected="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-        <span class="pos-tab-label">Shifts &amp; Drawer</span>
-      </button>
-
-      <button type="button" class="pos-tab-btn" data-tab="suppliers-pos" role="tab" aria-selected="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
-        <span class="pos-tab-label">Suppliers &amp; POs</span>
-        <span class="v88-nav-badge">1</span>
-      </button>
-
-      <button type="button" class="pos-tab-btn" data-tab="profit-pl" role="tab" aria-selected="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-        <span class="pos-tab-label">Profit &amp; P&amp;L</span>
-      </button>
-    </nav>
-
-    <div class="nav-drawer-footer">
-      <span>Ko Soe Love Pets</span>
-      <span>v8.8</span>
-    </div>
-  </aside>
-
-  <!-- ============================================
-       3. Alert Banner
-       ============================================ -->
-  <div class="alert-banner" id="alertBanner">
-    <div class="alert-banner-text">
-      Alerts: 232 Out of Stock &bull; 349 Low Stock &bull; 1 Pending PO
-    </div>
-    <div class="alert-banner-actions">
-      <button type="button" class="btn-view-alerts" onclick="switchTab('stock-in')">View Alerts</button>
-      <button type="button" class="btn-dismiss" id="dismissBannerBtn">Dismiss</button>
-    </div>
-  </div>
-
-  <!-- Breadcrumb for non-Register tabs -->
-  <div class="section-breadcrumb" id="sectionBreadcrumb">
-    <span>Ko Soe Love Pets POS</span>
-    <span>/</span>
-    <strong id="breadcrumbLabel">Register</strong>
-  </div>
-
-  <!-- ============================================
-       4. Main Workspace
-       ============================================ -->
-  <main class="workspace">
-    <!-- TAB 1: REGISTER -->
-    <section class="view-panel active" id="view-register">
-      <div class="register-layout">
-        <!-- Left Catalog Panel -->
-        <div class="panel-card">
-          <div class="search-row">
-            <input
-              type="text"
-              class="search-input"
-              id="searchInput"
-              placeholder="Scan barcode or search SKU (P00001) / Product Name..."
-            >
-            <button type="button" class="btn-refresh" id="refreshBtn" title="Reset filters" aria-label="Reset filters">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <nav class="pos-nav-tabs v88-nav-tabs hidden" id="posNavTabs" hidden>
+            <button type="button" class="pos-tab-btn active" id="navRegisterBtn" onclick="switchPosTab('register')">
+                <i class="fa fa-cash-register"></i> <span data-i18n="tab_register">Register</span>
             </button>
-          </div>
+            <button type="button" class="pos-tab-btn" id="navRestockBtn" onclick="switchPosTab('restock')">
+                <i class="fa fa-boxes-stacked"></i> <span data-i18n="tab_restock">Stock-In / Adjust</span>
+            </button>
+            <button type="button" class="pos-tab-btn" id="navHistoryBtn" onclick="switchPosTab('history')">
+                <i class="fa fa-receipt"></i> <span data-i18n="tab_history">Sales &amp; Ledger</span>
+            </button>
+            <button type="button" class="pos-tab-btn hidden" id="navShiftsBtn" onclick="switchPosTab('shifts')">
+                <i class="fa fa-wallet"></i> <span data-i18n="tab_shifts">Shifts &amp; Drawer</span>
+            </button>
+            <button type="button" class="pos-tab-btn hidden" id="navSuppliersBtn" onclick="switchPosTab('suppliers')">
+                <i class="fa fa-truck-field"></i> <span data-i18n="tab_suppliers">Suppliers &amp; POs</span>
+                <span id="navOpenPoBadge" class="v88-nav-badge hidden" hidden>0</span>
+            </button>
+            <button type="button" class="pos-tab-btn hidden" id="navPnlBtn" onclick="switchPosTab('pnl')">
+                <i class="fa fa-chart-line"></i> <span data-i18n="tab_pnl">Profit &amp; P&amp;L</span>
+            </button>
+        </nav>
 
-          <div class="category-pills" id="categoryPills">
-            <button type="button" class="cat-pill active" data-cat="All">All Items</button>
-            <button type="button" class="cat-pill" data-cat="Cats">Cats</button>
-            <button type="button" class="cat-pill" data-cat="Dogs">Dogs</button>
-            <button type="button" class="cat-pill" data-cat="Accessories">Accessories</button>
-            <button type="button" class="cat-pill" data-cat="Fish">Fish</button>
-            <button type="button" class="cat-pill" data-cat="Bird">Bird</button>
-            <button type="button" class="cat-pill" data-cat="Hamster">Hamster</button>
-            <button type="button" class="cat-pill" data-cat="Turtle">Turtle</button>
-          </div>
-
-          <div class="product-grid" id="productGrid"></div>
+        <div class="pos-user-actions">
+            <select id="posLangSelect" class="pos-lang-select" onchange="switchPosLanguage()" aria-label="Language">
+                <option value="en">English</option>
+                <option value="mm">မြန်မာ (Pyidaungsu)</option>
+            </select>
+            <a href="index.html" class="btn-top storefront-btn" title="Back to Customer Storefront">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff758c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 9l1.5-5h15L21 9"/>
+                    <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/>
+                    <path d="M5 12v8h14v-8"/>
+                    <path d="M10 20v-5h4v5"/>
+                </svg>
+                <span data-i18n="btn_storefront">Storefront</span>
+            </a>
         </div>
+    </header>
 
-        <!-- Right Sticky Current Receipt Panel -->
-        <div class="panel-card receipt-panel">
-          <div class="receipt-header">
-            <div class="receipt-title">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-              Current Receipt
-            </div>
-            <button type="button" class="btn-clear" id="clearCartBtn">Clear</button>
-          </div>
-
-          <div class="receipt-items" id="receiptItems">
-            <div class="receipt-empty">Select items or scan SKU to start sale</div>
-          </div>
-
-          <div class="form-grid">
-            <div class="field-group">
-              <label class="field-label" for="orderChannel">Order Channel</label>
-              <select class="field-control" id="orderChannel">
-                <option>In-Store Walk-in</option>
-                <option>Facebook Page</option>
-                <option>Viber Order</option>
-                <option>Delivery Partner</option>
-              </select>
-            </div>
-            <div class="field-group">
-              <label class="field-label" for="paymentMethod">Payment Method</label>
-              <select class="field-control" id="paymentMethod">
-                <option>Cash (MMK)</option>
-                <option>KBZPay</option>
-                <option>WavePay</option>
-                <option>AYA Pay</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-grid">
-            <div class="field-group">
-              <label class="field-label" for="discountInput">Discount (MMK)</label>
-              <input type="number" min="0" value="0" class="field-control" id="discountInput">
-            </div>
-            <div class="field-group">
-              <label class="field-label" for="cashInput">Cash Received (MMK)</label>
-              <input type="number" min="0" placeholder="Leave blank for exact" class="field-control" id="cashInput">
-            </div>
-          </div>
-
-          <div class="field-group">
-            <input type="text" class="field-control" id="noteInput" placeholder="Optional customer name / phone / delivery note...">
-          </div>
-
-          <div class="totals-box">
-            <div class="total-row">
-              <span>Subtotal:</span>
-              <span id="subtotalText">0 MMK</span>
-            </div>
-            <div class="total-row">
-              <span>Discount:</span>
-              <span id="discountText">0 MMK</span>
-            </div>
-            <div class="total-row" id="changeRow" style="display:none; color:#059669;">
-              <span>Change:</span>
-              <span id="changeText">0 MMK</span>
-            </div>
-            <div class="grand-total-row">
-              <span>Grand Total:</span>
-              <span id="grandTotalText">0 MMK</span>
-            </div>
-          </div>
-
-          <button type="button" class="btn-checkout" id="checkoutBtn">Complete Sale</button>
+    <!-- v8.8 Live Alert Banner -->
+    <div id="v88AlertBanner" class="v88-alert-banner" hidden role="alert" aria-live="polite">
+        <span id="v88AlertBannerText"></span>
+        <div class="v88-alert-actions">
+            <button type="button" class="v88-alert-btn v88-alert-btn-primary" onclick="openAlertsModal()" data-i18n="btn_view_alerts">View Alerts</button>
+            <button type="button" class="v88-alert-btn v88-alert-btn-dismiss" onclick="dismissV88AlertBanner()" data-i18n="btn_dismiss">Dismiss</button>
         </div>
-      </div>
+    </div>
+
+    <!-- Staff Login Gate -->
+    <section class="pos-login-gate" id="posLoginGate">
+        <h2><i class="fa fa-lock"></i> <span data-i18n="login_heading">POS Staff Sign In</span></h2>
+        <p data-i18n="login_sub">Sign in with your Ko Soe Love Pets Admin or Sales Team account.</p>
+        <input type="text" id="posLoginUser" data-i18n-ph="ph_username" placeholder="Username" autocomplete="username">
+        <input type="password" id="posLoginPass" data-i18n-ph="ph_password" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key==='Enter') posLogin()">
+        <p id="posLoginError" style="color:#dc2626; font-weight:700; min-height:20px;"></p>
+        <button type="button" class="btn-checkout" id="posLoginSubmitBtn" onclick="posLogin()" data-i18n="btn_open_pos">Open POS Register</button>
     </section>
 
-    <!-- TAB 2: STOCK-IN / ADJUST -->
-    <section class="view-panel" id="view-stock-in">
-      <div class="panel-card">
-        <h2 style="font-size:1.2rem; font-weight:800; margin-bottom:4px;">Stock-In / Adjust</h2>
-        <p style="font-size:0.86rem; color:var(--text-muted);">Receive new inventory, adjust counts, and monitor low-stock &amp; out-of-stock alerts.</p>
-        <div class="placeholder-grid">
-          <div class="stat-card"><div class="stat-label">Out of Stock</div><div class="stat-value" style="color:var(--danger);">232</div></div>
-          <div class="stat-card"><div class="stat-label">Low Stock</div><div class="stat-value" style="color:var(--warn);">349</div></div>
-          <div class="stat-card"><div class="stat-label">Expiring Soon (90d)</div><div class="stat-value">14</div></div>
-          <div class="stat-card"><div class="stat-label">Total Active SKUs</div><div class="stat-value" style="color:var(--success);">1,248</div></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 3: SALES & LEDGER -->
-    <section class="view-panel" id="view-sales-ledger">
-      <div class="panel-card">
-        <h2 style="font-size:1.2rem; font-weight:800; margin-bottom:4px;">Sales &amp; Ledger</h2>
-        <p style="font-size:0.86rem; color:var(--text-muted);">Review completed receipts, payment channels, refunds, and daily ledger totals.</p>
-        <div class="placeholder-grid">
-          <div class="stat-card"><div class="stat-label">Today's Receipts</div><div class="stat-value">42</div></div>
-          <div class="stat-card"><div class="stat-label">Gross Sales</div><div class="stat-value" style="color:var(--pink-accent);">2,016,000 MMK</div></div>
-          <div class="stat-card"><div class="stat-label">Cash Sales</div><div class="stat-value">1,152,000 MMK</div></div>
-          <div class="stat-card"><div class="stat-label">KBZPay / Digital</div><div class="stat-value">864,000 MMK</div></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 4: SHIFTS & DRAWER -->
-    <section class="view-panel" id="view-shifts-drawer">
-      <div class="panel-card">
-        <h2 style="font-size:1.2rem; font-weight:800; margin-bottom:4px;">Shifts &amp; Drawer</h2>
-        <p style="font-size:0.86rem; color:var(--text-muted);">Open or close cashier shifts, record float cash, and reconcile drawer counts.</p>
-        <div class="placeholder-grid">
-          <div class="stat-card"><div class="stat-label">Current Status</div><div class="stat-value" style="color:var(--warn);">No Shift Open</div></div>
-          <div class="stat-card"><div class="stat-label">Last Closed Float</div><div class="stat-value">300,000 MMK</div></div>
-          <div class="stat-card"><div class="stat-label">Cashier</div><div class="stat-value">Ko Soe</div></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 5: SUPPLIERS & POs -->
-    <section class="view-panel" id="view-suppliers-pos">
-      <div class="panel-card">
-        <h2 style="font-size:1.2rem; font-weight:800; margin-bottom:4px;">Suppliers &amp; POs</h2>
-        <p style="font-size:0.86rem; color:var(--text-muted);">Manage pet supply vendors, purchase orders, and incoming shipments.</p>
-        <div class="placeholder-grid">
-          <div class="stat-card"><div class="stat-label">Pending POs</div><div class="stat-value" style="color:var(--danger);">1</div></div>
-          <div class="stat-card"><div class="stat-label">Active Suppliers</div><div class="stat-value">18</div></div>
-          <div class="stat-card"><div class="stat-label">On Order Value</div><div class="stat-value">4,800,000 MMK</div></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 6: PROFIT & P&L -->
-    <section class="view-panel" id="view-profit-pl">
-      <div class="panel-card">
-        <h2 style="font-size:1.2rem; font-weight:800; margin-bottom:4px;">Profit &amp; P&amp;L</h2>
-        <p style="font-size:0.86rem; color:var(--text-muted);">Track cost of goods sold, operating expenses, gross margin, and net profit.</p>
-        <div class="placeholder-grid">
-          <div class="stat-card"><div class="stat-label">Monthly Revenue</div><div class="stat-value">48,250,000 MMK</div></div>
-          <div class="stat-card"><div class="stat-label">Gross Margin</div><div class="stat-value" style="color:var(--success);">34.2%</div></div>
-          <div class="stat-card"><div class="stat-label">Est. Net Profit</div><div class="stat-value" style="color:var(--pink-accent);">11,480,000 MMK</div></div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <div class="toast" id="toast"></div>
-
-  <script>
-    // ============================================
-    // Product Catalog Data (Exact v8.8 Items)
-    // ============================================
-    const PRODUCTS = [
-      { sku: 'P00001', name: 'Nutridog Flea & Tick Chews for cat', price: 48000, stock: 8015, exp: 'Feb 2028', cat: 'Cats', bg: '#fff3e0', fg: '#c2410c', label: 'FLEA & TICK' },
-      { sku: 'P00002', name: 'Nutridog Flea & Tick Chews for dog', price: 48000, stock: 0, exp: 'N/A', cat: 'Dogs', bg: '#eef2ff', fg: '#4338ca', label: 'FLEA & TICK' },
-      { sku: 'P00003', name: 'Nutridog Allergy Chews', price: 48000, stock: 12, exp: '12/8/28', cat: 'Dogs', bg: '#ecfdf5', fg: '#047857', label: 'ALLERGY' },
-      { sku: 'P00004', name: 'Nutridog Calming Chews', price: 48000, stock: 14, exp: '15/4/27-10/1/28', cat: 'Dogs', bg: '#e0f2fe', fg: '#0369a1', label: 'CALMING' },
-      { sku: 'P00005', name: 'Hip & Joint Chews', price: 48000, stock: 7, exp: 'N/A', cat: 'Dogs', bg: '#ede9fe', fg: '#6d28d9', label: 'HIP & JOINT' },
-      { sku: 'P00006', name: 'Nutridog Hip & Joint Chews', price: 48000, stock: 3, exp: '3/4/28', cat: 'Dogs', bg: '#fef3c7', fg: '#92400e', label: 'HIP & JOINT' },
-      { sku: 'P00007', name: 'Nutridog Gland Support', price: 48000, stock: 3, exp: '21/9/27', cat: 'Dogs', bg: '#dcfce7', fg: '#15803d', label: 'GLAND' },
-      { sku: 'P00008', name: 'Nutridog Probiotic', price: 48000, stock: 7, exp: '9/9/27', cat: 'Cats', bg: '#f3e8ff', fg: '#7e22ce', label: 'PROBIOTIC' }
-    ];
-
-    const TAB_LABELS = {
-      'register': 'Register',
-      'stock-in': 'Stock-In / Adjust',
-      'sales-ledger': 'Sales & Ledger',
-      'shifts-drawer': 'Shifts & Drawer',
-      'suppliers-pos': 'Suppliers & POs',
-      'profit-pl': 'Profit & P&L'
-    };
-
-    let activeCategory = 'All';
-    let cart = {};
-    let toastTimer = null;
-
-    // Elements
-    const hamburgerBtn = document.getElementById('hamburgerBtn');
-    const navDrawer = document.getElementById('navDrawer');
-    const navBackdrop = document.getElementById('navBackdrop');
-    const alertBanner = document.getElementById('alertBanner');
-    const dismissBannerBtn = document.getElementById('dismissBannerBtn');
-    const sectionBreadcrumb = document.getElementById('sectionBreadcrumb');
-    const breadcrumbLabel = document.getElementById('breadcrumbLabel');
-    const productGrid = document.getElementById('productGrid');
-    const searchInput = document.getElementById('searchInput');
-    const refreshBtn = document.getElementById('refreshBtn');
-    const receiptItems = document.getElementById('receiptItems');
-    const discountInput = document.getElementById('discountInput');
-    const cashInput = document.getElementById('cashInput');
-    const subtotalText = document.getElementById('subtotalText');
-    const discountText = document.getElementById('discountText');
-    const grandTotalText = document.getElementById('grandTotalText');
-    const changeRow = document.getElementById('changeRow');
-    const changeText = document.getElementById('changeText');
-
-    // ============================================
-    // Hamburger Navigation Logic
-    // ============================================
-    function setMenuOpen(isOpen) {
-      hamburgerBtn.setAttribute('aria-expanded', String(isOpen));
-      navDrawer.classList.toggle('open', isOpen);
-      navBackdrop.classList.toggle('open', isOpen);
-    }
-
-    hamburgerBtn.addEventListener('click', () => {
-      const isCurrentlyOpen = hamburgerBtn.getAttribute('aria-expanded') === 'true';
-      setMenuOpen(!isCurrentlyOpen);
-    });
-
-    navBackdrop.addEventListener('click', () => setMenuOpen(false));
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && hamburgerBtn.getAttribute('aria-expanded') === 'true') {
-        setMenuOpen(false);
-        hamburgerBtn.focus();
-      }
-    });
-
-    function switchTab(tabId) {
-      document.querySelectorAll('.pos-tab-btn').forEach((btn) => {
-        const isActive = btn.dataset.tab === tabId;
-        btn.classList.toggle('active', isActive);
-        btn.setAttribute('aria-selected', String(isActive));
-      });
-
-      document.querySelectorAll('.view-panel').forEach((panel) => {
-        panel.classList.toggle('active', panel.id === 'view-' + tabId);
-      });
-
-      if (tabId === 'register') {
-        sectionBreadcrumb.classList.remove('visible');
-      } else {
-        breadcrumbLabel.textContent = TAB_LABELS[tabId] || tabId;
-        sectionBreadcrumb.classList.add('visible');
-      }
-
-      setMenuOpen(false);
-    }
-
-    document.querySelectorAll('.pos-tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-    });
-
-    dismissBannerBtn.addEventListener('click', () => {
-      alertBanner.classList.add('hidden');
-    });
-
-    // ============================================
-    // Helpers & Toast
-    // ============================================
-    function formatMMK(amount) {
-      return Number(amount || 0).toLocaleString('en-US') + ' MMK';
-    }
-
-    function showToast(msg) {
-      const toast = document.getElementById('toast');
-      toast.textContent = msg;
-      toast.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
-    }
-
-    // ============================================
-    // Product Catalog Rendering & Filtering
-    // ============================================
-    function renderProducts() {
-      const q = searchInput.value.trim().toLowerCase();
-      const filtered = PRODUCTS.filter((p) => {
-        const matchesCat = activeCategory === 'All' || p.cat === activeCategory;
-        const matchesQ = !q || p.sku.toLowerCase().includes(q) || p.name.toLowerCase().includes(q);
-        return matchesCat && matchesQ;
-      });
-
-      if (!filtered.length) {
-        productGrid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:32px; color:#64748b; font-weight:600;">No products found matching your filter.</div>';
-        return;
-      }
-
-      productGrid.innerHTML = filtered.map((p) => {
-        const isOut = p.stock === 0;
-        const pillClass = isOut ? 'red' : (p.stock > 100 ? 'green' : 'amber');
-        const stockText = isOut ? 'Out (0)' : `Stock: ${p.stock}`;
-        return `
-          <div class="product-card ${isOut ? 'out-of-stock' : ''}" onclick="addToCart('${p.sku}')" role="button" tabindex="${isOut ? -1 : 0}">
-            <div class="card-top">
-              <span class="sku-badge">${p.sku}</span>
-              <span class="stock-pill ${pillClass}">${stockText}</span>
+    <!-- TAB 1: MAIN REGISTER (CHECKOUT) -->
+    <main class="pos-workspace hidden" id="posRegisterView">
+        <section class="pos-catalog-panel">
+            <div class="pos-search-row">
+                <input type="text" id="posSearchInput" class="pos-search-input" data-i18n-ph="ph_search" placeholder="Scan barcode or search SKU (P00001) / Product Name..." autofocus>
+                <button type="button" class="pos-refresh-icon-btn" onclick="refreshPosData()" title="Refresh Stock" aria-label="Refresh Stock">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="23 4 23 10 17 10"/>
+                        <polyline points="1 20 1 14 7 14"/>
+                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+                    </svg>
+                </button>
             </div>
-            <div class="product-thumb" style="background:${p.bg}; color:${p.fg};">
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 13.5c-2.6 0-5.2 2.1-5.2 4.6 0 1.9 1.4 2.9 3.1 2.9 1 0 1.6-.4 2.1-.4s1.1.4 2.1.4c1.7 0 3.1-1 3.1-2.9 0-2.5-2.6-4.6-5.2-4.6zM6.5 11.2c1.2 0 2.1-1.2 2.1-2.6S7.7 6 6.5 6 4.4 7.2 4.4 8.6s.9 2.6 2.1 2.6zm11 0c1.2 0 2.1-1.2 2.1-2.6S18.7 6 17.5 6s-2.1 1.2-2.1 2.6.9 2.6 2.1 2.6zM10 8.5c1.1 0 2-1.3 2-2.8S11.1 3 10 3 8 4.2 8 5.7s.9 2.8 2 2.8zm4 0c1.1 0 2-1.3 2-2.8S15.1 3 14 3s-2 1.2-2 2.7.9 2.8 2 2.8z"/>
-              </svg>
-              <span class="thumb-brand">${p.label}</span>
+
+            <div class="pos-cat-pills" id="posCategoryPills">
+                <button type="button" class="cat-pill active" onclick="setPosCategory('ALL', this)" data-i18n="cat_all">All Items</button>
+                <button type="button" class="cat-pill" onclick="setPosCategory('Cats', this)" data-i18n="cat_cats">Cats</button>
+                <button type="button" class="cat-pill" onclick="setPosCategory('Dogs', this)" data-i18n="cat_dogs">Dogs</button>
+                <button type="button" class="cat-pill" onclick="setPosCategory('Accessories', this)" data-i18n="cat_acc">Accessories</button>
+                <button type="button" class="cat-pill" onclick="setPosCategory('Fish', this)" data-i18n="cat_fish">Fish</button>
+                <button type="button" class="cat-pill" onclick="setPosCategory('Bird', this)" data-i18n="cat_bird">Bird</button>
+                <button type="button" class="cat-pill" onclick="setPosCategory('Hamster', this)" data-i18n="cat_hamster">Hamster</button>
+                <button type="button" class="cat-pill" onclick="setPosCategory('Turtle', this)" data-i18n="cat_turtle">Turtle</button>
             </div>
-            <div class="product-name">${p.name}</div>
-            <div class="card-bottom">
-              <span class="product-price">${formatMMK(p.price)}</span>
-              <span class="product-exp">Exp: ${p.exp}</span>
+
+            <div class="pos-product-grid" id="posProductGrid"></div>
+        </section>
+
+        <aside class="pos-cart-panel">
+            <div>
+                <div class="cart-header">
+                    <h3><i class="fa fa-shopping-basket"></i> <span data-i18n="current_receipt">Current Receipt</span></h3>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <button type="button" class="btn-sm danger" onclick="clearPosCart()" data-i18n="btn_clear">Clear</button>
+                        <button type="button" class="btn-sm mobile-only-btn" onclick="toggleMobileReceiptDrawer(false)">&times;</button>
+                    </div>
+                </div>
+
+                <div class="cart-items-scroll" id="posCartList"></div>
             </div>
-          </div>
-        `;
-      }).join('');
-    }
 
-    document.querySelectorAll('.cat-pill').forEach((pill) => {
-      pill.addEventListener('click', () => {
-        document.querySelectorAll('.cat-pill').forEach((p) => p.classList.remove('active'));
-        pill.classList.add('active');
-        activeCategory = pill.dataset.cat;
-        renderProducts();
-      });
-    });
+            <div>
+                <div class="checkout-grid">
+                    <div class="field-group">
+                        <label data-i18n="lbl_channel">Order Channel</label>
+                        <select id="posSaleChannel">
+                            <option value="IN_STORE" data-i18n="opt_instore">In-Store Walk-in</option>
+                            <option value="VIBER_ORDER" data-i18n="opt_viber">Viber Paid Order</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label data-i18n="lbl_payment">Payment Method</label>
+                        <select id="posPaymentMethod" onchange="toggleCashTenderedField()">
+                            <option value="CASH" data-i18n="pay_cash">Cash (MMK)</option>
+                            <option value="KBZPAY">KBZPay</option>
+                            <option value="WAVEPAY">WavePay</option>
+                            <option value="BANK_TRANSFER" data-i18n="pay_bank">Bank Transfer</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label data-i18n="lbl_discount">Discount (MMK)</label>
+                        <input type="number" id="posDiscountInput" min="0" value="0" oninput="recalcPosTotals()">
+                    </div>
+                    <div class="field-group" id="cashTenderedGroup">
+                        <label data-i18n="lbl_cash_received">Cash Received (MMK)</label>
+                        <input type="number" id="posCashTendered" min="0" data-i18n-ph="ph_exact_cash" placeholder="Leave blank for exact" oninput="recalcPosTotals()">
+                    </div>
+                    <div class="field-group hidden" id="paymentRefGroup">
+                        <label data-i18n="lbl_tx_ref">Transfer Ref / Last 6 Digits</label>
+                        <input type="text" id="posPaymentRef" placeholder="e.g. TXN-482910">
+                    </div>
+                </div>
 
-    searchInput.addEventListener('input', renderProducts);
+                <div class="field-group" style="margin-bottom:10px;">
+                    <input type="text" id="posCustomerNote" data-i18n-ph="ph_cust_note" placeholder="Optional customer name / phone / delivery note...">
+                </div>
 
-    refreshBtn.addEventListener('click', () => {
-      searchInput.value = '';
-      activeCategory = 'All';
-      document.querySelectorAll('.cat-pill').forEach((p) => {
-        p.classList.toggle('active', p.dataset.cat === 'All');
-      });
-      renderProducts();
-      showToast('Catalog refreshed');
-    });
+                <div class="totals-box">
+                    <div class="total-line"><span data-i18n="lbl_subtotal">Subtotal:</span><span id="posSubtotalVal">0 MMK</span></div>
+                    <div class="total-line"><span data-i18n="lbl_discount_line">Discount:</span><span id="posDiscountVal">0 MMK</span></div>
+                    <div class="total-line grand"><span data-i18n="lbl_grand_total">Grand Total:</span><span id="posGrandTotalVal">0 MMK</span></div>
+                    <div class="total-line" id="posChangeLine" style="color:#16a34a;"><span data-i18n="lbl_change">Change Due:</span><span id="posChangeVal">0 MMK</span></div>
+                </div>
 
-    // ============================================
-    // Cart & Receipt Calculations
-    // ============================================
-    function addToCart(sku) {
-      const product = PRODUCTS.find((p) => p.sku === sku);
-      if (!product || product.stock === 0) return;
-
-      const currentQty = cart[sku] || 0;
-      if (currentQty >= product.stock) {
-        showToast('Reached available stock limit');
-        return;
-      }
-      cart[sku] = currentQty + 1;
-      renderCart();
-    }
-
-    function updateQty(sku, delta) {
-      const product = PRODUCTS.find((p) => p.sku === sku);
-      if (!product) return;
-      const next = (cart[sku] || 0) + delta;
-      if (next <= 0) {
-        delete cart[sku];
-      } else if (next <= product.stock) {
-        cart[sku] = next;
-      }
-      renderCart();
-    }
-
-    function renderCart() {
-      const skus = Object.keys(cart);
-      if (!skus.length) {
-        receiptItems.innerHTML = '<div class="receipt-empty">Select items or scan SKU to start sale</div>';
-      } else {
-        receiptItems.innerHTML = skus.map((sku) => {
-          const p = PRODUCTS.find((item) => item.sku === sku);
-          const qty = cart[sku];
-          return `
-            <div class="cart-row">
-              <div class="cart-row-info">
-                <div class="cart-row-name">${p.name}</div>
-                <div class="cart-row-price">${p.sku} &bull; ${formatMMK(p.price)}</div>
-              </div>
-              <div class="cart-qty-ctrl">
-                <button type="button" class="qty-btn" onclick="updateQty('${sku}', -1)">-</button>
-                <span class="qty-val">${qty}</span>
-                <button type="button" class="qty-btn" onclick="updateQty('${sku}', 1)">+</button>
-              </div>
+                <button type="button" class="btn-checkout" id="posCompleteSaleBtn" onclick="completePosSale()">
+                    <i class="fa fa-check-circle"></i> <span data-i18n="btn_complete_sale">Complete Sale &amp; Print Receipt</span>
+                </button>
             </div>
-          `;
-        }).join('');
-      }
-      updateTotals();
-    }
+        </aside>
+    </main>
 
-    function updateTotals() {
-      const subtotal = Object.keys(cart).reduce((sum, sku) => {
-        const p = PRODUCTS.find((item) => item.sku === sku);
-        return sum + (p.price * cart[sku]);
-      }, 0);
+    <!-- TAB 2: STOCK-IN / INVENTORY ADJUSTMENT -->
+    <section class="pos-subview hidden" id="posRestockView">
+        <div class="pos-panel-card">
+            <div class="subview-header">
+                <div>
+                    <h2><i class="fa fa-boxes-stacked"></i> <span data-i18n="restock_heading">Inventory Stock-In &amp; Count Adjustment</span></h2>
+                    <p style="color:#64748b; font-size:14px;" data-i18n="restock_sub">Updates live website stock immediately and logs every change in the audit ledger.</p>
+                </div>
+                <button type="button" class="btn-sm primary" onclick="exportStockCsv()">
+                    <i class="fa fa-file-excel"></i> <span data-i18n="btn_export_stock">Export Current Stock (CSV)</span>
+                </button>
+            </div>
 
-      const discount = Math.max(0, Number(discountInput.value) || 0);
-      const grandTotal = Math.max(0, subtotal - discount);
+            <div class="table-wrap">
+                <table class="pos-table">
+                    <thead>
+                        <tr>
+                            <th>SKU</th>
+                            <th data-i18n="th_product">Product Name</th>
+                            <th data-i18n="th_category">Category</th>
+                            <th data-i18n="th_price">Price</th>
+                            <th data-i18n="th_stock">Current Stock</th>
+                            <th data-i18n="th_status">Status</th>
+                            <th data-i18n="th_action">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="posRestockTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
 
-      subtotalText.textContent = formatMMK(subtotal);
-      discountText.textContent = formatMMK(discount);
-      grandTotalText.textContent = formatMMK(grandTotal);
+    <!-- TAB 3: SALES HISTORY & STOCK LEDGER -->
+    <section class="pos-subview hidden" id="posHistoryView">
+        <div class="kpi-strip">
+            <div class="kpi-box"><small data-i18n="kpi_sales">Today's Completed Sales</small><div id="kpiTodayCount">0</div></div>
+            <div class="kpi-box"><small data-i18n="kpi_rev">Today's Revenue (MMK)</small><div id="kpiTodayRevenue" style="color:#16a34a;">0 MMK</div></div>
+            <div class="kpi-box"><small data-i18n="kpi_split">In-Store vs. Viber Paid</small><div id="kpiChannelSplit">0 / 0</div></div>
+            <div class="kpi-box"><small><span data-i18n="kpi_low">Low Stock Items</span> (&le; <span id="kpiLowThresh">15</span>)</small><div id="kpiLowStockCount" style="color:#d97706;">0</div></div>
+        </div>
 
-      const cashVal = cashInput.value.trim();
-      if (cashVal !== '' && Number(cashVal) >= grandTotal && grandTotal > 0) {
-        changeRow.style.display = 'flex';
-        changeText.textContent = formatMMK(Number(cashVal) - grandTotal);
-      } else {
-        changeRow.style.display = 'none';
-      }
-    }
+        <div class="pos-panel-card" style="margin-bottom:16px;">
+            <div class="subview-header">
+                <h3><i class="fa fa-receipt"></i> <span data-i18n="receipts_heading">POS Receipts</span></h3>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <input type="date" id="salesFilterDate" onchange="fetchPosSalesHistory()" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px;">
+                    <button type="button" class="btn-sm" onclick="document.getElementById('salesFilterDate').value=''; fetchPosSalesHistory();" data-i18n="btn_all_dates">All Dates</button>
+                    <button type="button" class="btn-sm primary" onclick="exportSalesCsv()">
+                        <i class="fa fa-file-csv"></i> <span data-i18n="btn_export_sales">Export Sales Report (CSV)</span>
+                    </button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="pos-table">
+                    <thead>
+                        <tr>
+                            <th data-i18n="th_receipt">Receipt #</th>
+                            <th data-i18n="th_datetime">Date / Time</th>
+                            <th data-i18n="th_channel">Channel</th>
+                            <th data-i18n="th_payment">Payment</th>
+                            <th data-i18n="th_total">Grand Total</th>
+                            <th data-i18n="th_cashier">Cashier</th>
+                            <th data-i18n="th_status">Status</th>
+                            <th data-i18n="th_action">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="posSalesTableBody"></tbody>
+                </table>
+            </div>
+        </div>
 
-    discountInput.addEventListener('input', updateTotals);
-    cashInput.addEventListener('input', updateTotals);
+        <div class="pos-panel-card">
+            <div class="subview-header" style="flex-wrap:wrap; gap:10px;">
+                <h3><i class="fa fa-history"></i> <span data-i18n="ledger_heading">Stock Movement Ledger</span> <small id="movTotalBadge" style="color:#64748b; font-weight:600;"></small></h3>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                    <input type="text" id="movFilterSearch" placeholder="Name / SKU / Barcode" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px; width:165px;">
+                    <select id="movFilterType" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px;">
+                        <option value="ALL">All Types</option>
+                        <option value="SALE">SALE</option>
+                        <option value="VOID">VOID</option>
+                        <option value="RESTOCK">RESTOCK</option>
+                        <option value="ADJUSTMENT">ADJUSTMENT</option>
+                        <option value="PO_RECEIVE">PO_RECEIVE</option>
+                    </select>
+                    <select id="movFilterDir" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px;">
+                        <option value="ALL">In &amp; Out</option>
+                        <option value="IN">In (+)</option>
+                        <option value="OUT">Out (-)</option>
+                        <option value="ADJUST">Adjust</option>
+                    </select>
+                    <input type="text" id="movFilterActor" placeholder="Staff username" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px; width:125px;">
+                    <input type="text" id="movFilterRef" placeholder="Ref / Note" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px; width:120px;">
+                    <input type="date" id="movFilterFrom" title="From date (Asia/Yangon)" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px;">
+                    <input type="date" id="movFilterTo" title="To date (Asia/Yangon)" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px;">
+                    <button type="button" class="btn-sm primary" onclick="fetchStockMovements()">Filter</button>
+                    <button type="button" class="btn-sm" onclick="resetMovementFilters()">Reset</button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="pos-table">
+                    <thead>
+                        <tr>
+                            <th data-i18n="th_time">Time</th>
+                            <th>SKU</th>
+                            <th data-i18n="th_product">Product</th>
+                            <th data-i18n="th_type">Type</th>
+                            <th data-i18n="th_change">Change</th>
+                            <th data-i18n="th_before_after">Before &rarr; After</th>
+                            <th data-i18n="th_note">Ref / Note</th>
+                            <th data-i18n="th_staff">Staff</th>
+                        </tr>
+                    </thead>
+                    <tbody id="posMovementsTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
 
-    document.getElementById('clearCartBtn').addEventListener('click', () => {
-      cart = {};
-      discountInput.value = 0;
-      cashInput.value = '';
-      document.getElementById('noteInput').value = '';
-      renderCart();
-    });
+    <!-- TAB 4: REGISTER SHIFTS & CASH DRAWER (Phase 2) -->
+    <section class="pos-subview hidden" id="posShiftsView">
+        <!-- No Active Shift Panel -->
+        <div class="pos-panel-card" id="shiftOpenCard" style="max-width:520px; margin:0 auto 16px auto;">
+            <div class="subview-header">
+                <div>
+                    <h2><i class="fa fa-door-open"></i> <span data-i18n="shift_open_heading">Open Register Shift</span></h2>
+                    <p style="color:#64748b; font-size:14px;" data-i18n="shift_open_sub">Enter your starting cash float before taking in-store payments.</p>
+                </div>
+            </div>
+            <div class="field-group" style="margin-bottom:10px;">
+                <label data-i18n="lbl_opening_cash">Opening Float Cash (MMK)</label>
+                <input type="number" id="shiftOpeningCashInput" min="0" value="0" placeholder="e.g. 50000">
+            </div>
+            <div class="field-group" style="margin-bottom:14px;">
+                <label data-i18n="lbl_shift_open_note">Opening Note (Optional)</label>
+                <input type="text" id="shiftOpenNoteInput" placeholder="e.g. Morning shift start">
+            </div>
+            <button type="button" class="btn-checkout" id="openShiftBtn" onclick="openPosShift()">
+                <i class="fa fa-play-circle"></i> <span data-i18n="btn_open_shift">Open Shift</span>
+            </button>
+        </div>
 
-    document.getElementById('checkoutBtn').addEventListener('click', () => {
-      if (!Object.keys(cart).length) {
-        showToast('Add items to the receipt first');
-        return;
-      }
-      showToast('Sale completed! Total: ' + grandTotalText.textContent);
-      cart = {};
-      discountInput.value = 0;
-      cashInput.value = '';
-      document.getElementById('noteInput').value = '';
-      renderCart();
-    });
+        <!-- Active Shift Dashboard -->
+        <div id="shiftActiveWrap" class="hidden">
+            <div class="pos-panel-card" style="margin-bottom:16px;">
+                <div class="subview-header" style="flex-wrap:wrap; gap:10px;">
+                    <div>
+                        <h2 style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <i class="fa fa-cash-register"></i>
+                            <span id="activeShiftTitle">Active Shift</span>
+                            <span class="stock-badge in" style="font-size:12px;">OPEN</span>
+                        </h2>
+                        <p id="activeShiftMeta" style="color:#64748b; font-size:13px;"></p>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" class="btn-sm" onclick="loadActiveShift(); fetchShiftsHistory();"><i class="fa fa-sync-alt"></i> Refresh</button>
+                        <button type="button" class="btn-sm primary" onclick="printActiveShiftZReport()"><i class="fa fa-print"></i> <span data-i18n="btn_print_z">Print Z-Report</span></button>
+                    </div>
+                </div>
 
-    // Initial Render
-    renderProducts();
-  </script>
+                <div class="kpi-strip" style="margin-bottom:0;">
+                    <div class="kpi-box"><small data-i18n="kpi_opening">Opening Float</small><div id="shiftKpiOpening">0 MMK</div></div>
+                    <div class="kpi-box"><small data-i18n="kpi_cash_sales">Cash Sales</small><div id="shiftKpiCashSales" style="color:#16a34a;">0 MMK</div></div>
+                    <div class="kpi-box"><small data-i18n="kpi_noncash_sales">KBZ / Wave / Bank</small><div id="shiftKpiNonCashSales" style="color:#2563eb;">0 MMK</div></div>
+                    <div class="kpi-box"><small data-i18n="kpi_expected_cash">Expected Drawer Cash</small><div id="shiftKpiExpected" style="color:#0f172a; font-weight:800;">0 MMK</div></div>
+                </div>
+                <div style="display:flex; gap:14px; flex-wrap:wrap; margin-top:12px; font-size:13px; color:#475569; font-weight:600;">
+                    <span>Cash In: <strong id="shiftMiniCashIn" style="color:#16a34a;">0 MMK</strong></span>
+                    <span>Cash Out: <strong id="shiftMiniCashOut" style="color:#dc2626;">0 MMK</strong></span>
+                    <span>Safe Drop: <strong id="shiftMiniSafeDrop" style="color:#d97706;">0 MMK</strong></span>
+                    <span>Completed Sales: <strong id="shiftMiniSaleCount">0</strong></span>
+                    <span>Voided: <strong id="shiftMiniVoidCount" style="color:#dc2626;">0</strong></span>
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px; margin-bottom:16px;">
+                <!-- Cash Drawer Movement Form -->
+                <div class="pos-panel-card">
+                    <h3 style="margin-bottom:10px;"><i class="fa fa-money-bill-transfer"></i> <span data-i18n="shift_drawer_heading">Cash Drawer Movement</span></h3>
+                    <div class="field-group" style="margin-bottom:10px;">
+                        <label data-i18n="lbl_move_type">Movement Type</label>
+                        <select id="drawerMoveType">
+                            <option value="CASH_IN">CASH_IN (+ Add Cash to Drawer)</option>
+                            <option value="CASH_OUT">CASH_OUT (- Paid Out / Expense)</option>
+                            <option value="SAFE_DROP">SAFE_DROP (- Move to Safe)</option>
+                        </select>
+                    </div>
+                    <div class="field-group" style="margin-bottom:10px;">
+                        <label data-i18n="lbl_amount_mmk">Amount (MMK)</label>
+                        <input type="number" id="drawerMoveAmount" min="1" placeholder="e.g. 20000">
+                    </div>
+                    <div class="field-group" style="margin-bottom:12px;">
+                        <label data-i18n="lbl_reason_required">Reason (Required)</label>
+                        <input type="text" id="drawerMoveReason" placeholder="e.g. Change coins / Delivery fee / Safe drop">
+                    </div>
+                    <button type="button" class="btn-sm primary" id="addDrawerMoveBtn" onclick="submitDrawerMovement()" style="width:100%; padding:10px; font-size:14px;">
+                        <i class="fa fa-plus-circle"></i> <span data-i18n="btn_record_drawer">Record Drawer Movement</span>
+                    </button>
+                </div>
+
+                <!-- Close Shift & Reconcile Form -->
+                <div class="pos-panel-card">
+                    <h3 style="margin-bottom:10px;"><i class="fa fa-door-closed"></i> <span data-i18n="shift_close_heading">Close Shift &amp; Reconcile</span></h3>
+                    <div class="field-group" style="margin-bottom:10px;">
+                        <label data-i18n="lbl_counted_cash">Actual Counted Cash in Drawer (MMK)</label>
+                        <input type="number" id="shiftCountedCashInput" min="0" placeholder="Enter physical count" oninput="recalcShiftVariance()">
+                    </div>
+                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:14px;">
+                        <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                            <span>Expected:</span><strong id="shiftCloseExpectedVal">0 MMK</strong>
+                        </div>
+                        <div style="display:flex; justify-content:space-between;">
+                            <span>Variance (Counted &minus; Expected):</span><strong id="shiftCloseVarianceVal">0 MMK</strong>
+                        </div>
+                    </div>
+                    <div class="field-group" style="margin-bottom:12px;">
+                        <label data-i18n="lbl_close_note">Closing Note (Optional)</label>
+                        <input type="text" id="shiftCloseNoteInput" placeholder="e.g. All balanced / short note">
+                    </div>
+                    <button type="button" class="btn-sm danger" id="closeShiftBtn" onclick="closePosShift()" style="width:100%; padding:10px; font-size:14px;">
+                        <i class="fa fa-lock"></i> <span data-i18n="btn_close_shift">Close Shift &amp; Save Count</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Current Shift Drawer Movements Table -->
+            <div class="pos-panel-card" style="margin-bottom:16px;">
+                <h3 style="margin-bottom:10px;"><i class="fa fa-list"></i> <span data-i18n="shift_moves_heading">Current Shift Drawer Movements</span></h3>
+                <div class="table-wrap">
+                    <table class="pos-table">
+                        <thead>
+                            <tr>
+                                <th data-i18n="th_time">Time</th>
+                                <th data-i18n="th_type">Type</th>
+                                <th>Amount (MMK)</th>
+                                <th>Reason</th>
+                                <th data-i18n="th_staff">Staff</th>
+                            </tr>
+                        </thead>
+                        <tbody id="shiftMovementsTableBody">
+                            <tr><td colspan="5" style="text-align:center; color:#64748b;">No drawer movements recorded yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Shift History Table -->
+        <div class="pos-panel-card">
+            <div class="subview-header">
+                <h3><i class="fa fa-clock-rotate-left"></i> <span data-i18n="shift_history_heading">Recent Shift History</span></h3>
+                <button type="button" class="btn-sm" onclick="fetchShiftsHistory()"><i class="fa fa-sync-alt"></i> Refresh</button>
+            </div>
+            <div class="table-wrap">
+                <table class="pos-table">
+                    <thead>
+                        <tr>
+                            <th>Shift #</th>
+                            <th>Opened</th>
+                            <th>Closed</th>
+                            <th>Opening Float</th>
+                            <th>Expected</th>
+                            <th>Counted</th>
+                            <th>Variance</th>
+                            <th data-i18n="th_status">Status</th>
+                            <th data-i18n="th_action">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="shiftsHistoryTableBody">
+                        <tr><td colspan="9" style="text-align:center; color:#64748b;">Loading shifts...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- TAB 5: SUPPLIERS & PURCHASE ORDERS (Phase 3) -->
+    <section class="pos-subview hidden" id="posSuppliersView">
+        <div class="kpi-strip">
+            <div class="kpi-box"><small data-i18n="kpi_sup_active">Active Suppliers</small><div id="kpiActiveSuppliers">0</div></div>
+            <div class="kpi-box"><small data-i18n="kpi_po_open">Open POs (Draft / Ordered)</small><div id="kpiOpenPos" style="color:#d97706;">0</div></div>
+            <div class="kpi-box"><small data-i18n="kpi_po_received">Received POs</small><div id="kpiReceivedPos" style="color:#16a34a;">0</div></div>
+            <div class="kpi-box"><small data-i18n="kpi_po_landed">Open PO Value (MMK)</small><div id="kpiOpenPoValue">0 MMK</div></div>
+        </div>
+
+        <!-- Purchase Orders Panel -->
+        <div class="pos-panel-card" style="margin-bottom:16px;">
+            <div class="subview-header" style="flex-wrap:wrap; gap:10px;">
+                <div>
+                    <h2><i class="fa fa-file-invoice-dollar"></i> <span data-i18n="po_heading">Purchase Orders</span></h2>
+                    <p style="color:#64748b; font-size:14px;" data-i18n="po_sub">Create supplier orders, track landed cost, and receive stock atomically.</p>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <select id="poFilterStatus" onchange="renderPurchaseOrdersTable()" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px;">
+                        <option value="ALL">All Statuses</option>
+                        <option value="DRAFT">DRAFT</option>
+                        <option value="ORDERED">ORDERED</option>
+                        <option value="RECEIVED">RECEIVED</option>
+                        <option value="CANCELLED">CANCELLED</option>
+                    </select>
+                    <button type="button" class="btn-sm" onclick="loadSuppliersAndPos()"><i class="fa fa-sync-alt"></i> <span data-i18n="btn_refresh">Refresh</span></button>
+                    <button type="button" class="btn-sm primary" onclick="openPoCreateModal()"><i class="fa fa-plus-circle"></i> <span data-i18n="btn_new_po">New PO</span></button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="pos-table">
+                    <thead>
+                        <tr>
+                            <th data-i18n="th_po_no">PO #</th>
+                            <th data-i18n="th_supplier">Supplier</th>
+                            <th data-i18n="th_status">Status</th>
+                            <th data-i18n="th_subtotal">Subtotal</th>
+                            <th data-i18n="th_freight">Freight / Fees</th>
+                            <th data-i18n="th_landed_total">Total Landed</th>
+                            <th data-i18n="th_expected">Expected</th>
+                            <th data-i18n="th_action">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="posPurchaseOrdersTableBody">
+                        <tr><td colspan="8" style="text-align:center; color:#64748b;">Loading purchase orders...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Suppliers Directory Panel -->
+        <div class="pos-panel-card">
+            <div class="subview-header" style="flex-wrap:wrap; gap:10px;">
+                <h3><i class="fa fa-truck-field"></i> <span data-i18n="sup_heading">Suppliers Directory</span></h3>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <input type="text" id="supSearchInput" oninput="renderSuppliersTable()" placeholder="Search supplier..." style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px;">
+                    <button type="button" class="btn-sm primary" onclick="openSupplierModal(null)"><i class="fa fa-plus-circle"></i> <span data-i18n="btn_add_supplier">Add Supplier</span></button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="pos-table">
+                    <thead>
+                        <tr>
+                            <th data-i18n="th_code">Code</th>
+                            <th data-i18n="th_supplier">Supplier Name</th>
+                            <th data-i18n="th_phone">Phone</th>
+                            <th>Email</th>
+                            <th data-i18n="th_lead_time">Lead (Days)</th>
+                            <th data-i18n="th_status">Status</th>
+                            <th data-i18n="th_action">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="posSuppliersTableBody">
+                        <tr><td colspan="7" style="text-align:center; color:#64748b;">Loading suppliers...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- TAB 6: PROFIT & P&L, OPEX & CAPEX (Phase 4) -->
+    <section class="pos-subview hidden" id="posPnlView">
+        <div class="pos-panel-card" style="margin-bottom:16px;">
+            <div class="subview-header" style="flex-wrap:wrap; gap:10px;">
+                <div>
+                    <h2><i class="fa fa-chart-line"></i> Profit &amp; P&amp;L Report</h2>
+                    <p style="color:#64748b; font-size:14px;">Server-side gross margin (using <code>cost_price</code>) plus OpEx &amp; CapEx tracking.</p>
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                    <button type="button" class="btn-sm" onclick="setPnlPreset('today')">Today</button>
+                    <button type="button" class="btn-sm" onclick="setPnlPreset('7d')">7 Days</button>
+                    <button type="button" class="btn-sm" onclick="setPnlPreset('month')">This Month</button>
+                    <input type="date" id="pnlDateFrom" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px;">
+                    <span style="font-size:13px; color:#64748b;">to</span>
+                    <input type="date" id="pnlDateTo" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px;">
+                    <button type="button" class="btn-sm primary" onclick="loadPnlReport()">Apply</button>
+                    <button type="button" class="btn-sm" onclick="exportPnlCsv()"><i class="fa fa-file-csv"></i> Export CSV</button>
+                </div>
+            </div>
+
+            <div id="pnlMissingCostBanner" class="hidden" style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:10px 14px; border-radius:8px; font-size:13px;"></div>
+        </div>
+
+        <!-- P&L KPI Cards -->
+        <div class="kpi-strip" style="grid-template-columns:repeat(auto-fit, minmax(185px, 1fr));">
+            <div class="kpi-box">
+                <small>Net Revenue (<span id="pnlSaleCount">0</span> sales)</small>
+                <div id="pnlKpiRevenue" style="color:#0f172a;">0 MMK</div>
+                <small style="color:#64748b; display:block; margin-top:4px;">Discounts: <span id="pnlDiscountVal">0 MMK</span></small>
+            </div>
+            <div class="kpi-box">
+                <small>Cost of Goods Sold (COGS)</small>
+                <div id="pnlKpiCogs" style="color:#b45309;">0 MMK</div>
+                <small style="color:#64748b; display:block; margin-top:4px;">Units sold: <span id="pnlUnitsSold">0</span></small>
+            </div>
+            <div class="kpi-box">
+                <small>Gross Profit</small>
+                <div id="pnlKpiGrossProfit" style="color:#16a34a;">0 MMK</div>
+                <small style="color:#64748b; display:block; margin-top:4px;">Gross Margin: <strong id="pnlKpiMargin">0%</strong></small>
+            </div>
+            <div class="kpi-box">
+                <small>Operating Expenses (OpEx)</small>
+                <div id="pnlKpiOpex" style="color:#dc2626;">0 MMK</div>
+                <small style="color:#64748b; display:block; margin-top:4px;">Rent, salaries, utilities, ads</small>
+            </div>
+            <div class="kpi-box">
+                <small>Net Operating Profit</small>
+                <div id="pnlKpiNetProfit" style="color:#16a34a;">0 MMK</div>
+                <small style="color:#64748b; display:block; margin-top:4px;">Gross Profit &minus; OpEx</small>
+            </div>
+            <div class="kpi-box">
+                <small>CapEx (Assets / Equipment)</small>
+                <div id="pnlKpiCapex" style="color:#4f46e5;">0 MMK</div>
+                <small style="color:#64748b; display:block; margin-top:4px;">Cash after CapEx: <span id="pnlCashAfterCapex">0 MMK</span></small>
+            </div>
+        </div>
+
+        <!-- Product Margin Table -->
+        <div class="pos-panel-card" style="margin-bottom:16px;">
+            <div class="subview-header" style="flex-wrap:wrap; gap:6px;">
+                <div>
+                    <h3><i class="fa fa-ranking-star"></i> Product Gross Profit &amp; Margin</h3>
+                    <small style="color:#64748b;">Line sales are shown before receipt-level discounts.</small>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="pos-table">
+                    <thead>
+                        <tr>
+                            <th>SKU</th>
+                            <th>Product</th>
+                            <th>Qty</th>
+                            <th>Line Sales</th>
+                            <th>COGS</th>
+                            <th>Gross Profit</th>
+                            <th>Margin %</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pnlProductTableBody">
+                        <tr><td colspan="7" style="text-align:center; color:#64748b;">Select a date range and click Apply.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- OpEx & CapEx Form + Ledger -->
+        <div class="pos-panel-card">
+            <h3 style="margin-bottom:12px;"><i class="fa fa-money-check-dollar"></i> Record OpEx / CapEx Entry</h3>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-bottom:14px; align-items:end;">
+                <div class="field-group">
+                    <label>Type</label>
+                    <select id="expTypeInput">
+                        <option value="OPEX">OpEx (Operating Expense)</option>
+                        <option value="CAPEX">CapEx (Equipment / Asset)</option>
+                    </select>
+                </div>
+                <div class="field-group">
+                    <label>Category</label>
+                    <input type="text" id="expCategoryInput" placeholder="e.g. Rent, Salary">
+                </div>
+                <div class="field-group">
+                    <label>Description</label>
+                    <input type="text" id="expDescInput" placeholder="Details">
+                </div>
+                <div class="field-group">
+                    <label>Amount (MMK)</label>
+                    <input type="number" id="expAmountInput" min="1" step="any" placeholder="Amount">
+                </div>
+                <div class="field-group">
+                    <label>Date</label>
+                    <input type="date" id="expDateInput">
+                </div>
+                <div class="field-group">
+                    <label>Method</label>
+                    <select id="expPayMethodInput">
+                        <option value="CASH">Cash</option>
+                        <option value="BANK">Bank / KBZPay / Wave</option>
+                    </select>
+                </div>
+                <div class="field-group">
+                    <label>Ref / Invoice #</label>
+                    <input type="text" id="expRefInput" placeholder="Optional">
+                </div>
+                <button type="button" id="saveExpenseBtn" class="btn-sm primary" onclick="submitExpenseRecord()" style="height:40px; padding:0 14px;">+ Save Entry</button>
+            </div>
+
+            <div class="table-wrap">
+                <table class="pos-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Type</th>
+                            <th>Category</th>
+                            <th>Description</th>
+                            <th>Amount</th>
+                            <th>Method / Ref</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pnlExpensesTableBody">
+                        <tr><td colspan="7" style="text-align:center; color:#64748b;">No OpEx / CapEx entries loaded yet.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- RESTOCK / ADJUST MODAL -->
+    <div class="pos-modal" id="restockModal" onclick="if(event.target===this) closeRestockModal()">
+        <div class="pos-modal-box">
+            <div class="pos-modal-header">
+                <h3 id="restockModalTitle" data-i18n="modal_restock_title">Update Stock</h3>
+                <button type="button" class="btn-sm" onclick="closeRestockModal()">&times;</button>
+            </div>
+            <input type="hidden" id="restockProductId">
+            <p id="restockProductLabel" style="font-weight:700; margin-bottom:12px;"></p>
+
+            <div class="field-group" style="margin-bottom:10px;">
+                <label data-i18n="lbl_update_mode">Update Mode</label>
+                <select id="restockMode">
+                    <option value="ADD" data-i18n="opt_add_stock">Add Incoming Stock (+ Qty)</option>
+                    <option value="SET" data-i18n="opt_set_stock">Set Exact Physical Count (= Qty)</option>
+                </select>
+            </div>
+            <div class="field-group" style="margin-bottom:10px;">
+                <label data-i18n="lbl_qty">Quantity</label>
+                <input type="number" id="restockQtyInput" min="0" value="10">
+            </div>
+            <div class="field-group" style="margin-bottom:14px;">
+                <label data-i18n="lbl_reason">Reason / Supplier Note</label>
+                <input type="text" id="restockNoteInput" data-i18n-ph="ph_restock_note" placeholder="e.g. New shipment from supplier">
+            </div>
+            <button type="button" class="btn-checkout" id="saveRestockBtn" onclick="submitRestock()" data-i18n="btn_save_stock">Save Stock Update</button>
+        </div>
+    </div>
+
+    <!-- PHASE 3: SUPPLIER MODAL -->
+    <div class="pos-modal" id="supplierModal" onclick="if(event.target===this) closeSupplierModal()">
+        <div class="pos-modal-box">
+            <div class="pos-modal-header">
+                <h3 id="supplierModalTitle" data-i18n="btn_add_supplier">Add Supplier</h3>
+                <button type="button" class="btn-sm" onclick="closeSupplierModal()">&times;</button>
+            </div>
+            <input type="hidden" id="supIdInput">
+            <div class="field-group" style="margin-bottom:8px;">
+                <label data-i18n="th_supplier">Supplier Name *</label>
+                <input type="text" id="supNameInput" placeholder="e.g. Royal Canin Myanmar">
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+                <div class="field-group">
+                    <label data-i18n="th_phone">Phone</label>
+                    <input type="text" id="supPhoneInput" placeholder="09...">
+                </div>
+                <div class="field-group">
+                    <label data-i18n="th_lead_time">Lead Time (Days)</label>
+                    <input type="number" id="supLeadTimeInput" min="0" value="3">
+                </div>
+            </div>
+            <div class="field-group" style="margin-bottom:8px;">
+                <label>Email</label>
+                <input type="email" id="supEmailInput" placeholder="supplier@example.com">
+            </div>
+            <div class="field-group" style="margin-bottom:8px;">
+                <label>Address</label>
+                <input type="text" id="supAddressInput" placeholder="Township / Street">
+            </div>
+            <div class="field-group" style="margin-bottom:10px;">
+                <label>Notes</label>
+                <input type="text" id="supNotesInput" placeholder="Viber / payment terms / notes">
+            </div>
+            <label style="display:flex; align-items:center; gap:6px; margin-bottom:12px; font-weight:700; font-size:14px;">
+                <input type="checkbox" id="supActiveInput" checked>
+                <span data-i18n="lbl_sup_active">Active Supplier</span>
+            </label>
+            <button type="button" class="btn-checkout" id="saveSupplierBtn" onclick="saveSupplierRecord()" data-i18n="btn_save_supplier">Save Supplier</button>
+        </div>
+    </div>
+
+    <!-- PHASE 3: CREATE PURCHASE ORDER MODAL -->
+    <div class="pos-modal" id="poCreateModal" onclick="if(event.target===this) closePoCreateModal()">
+        <div class="pos-modal-box" style="max-width:740px; width:96%;">
+            <div class="pos-modal-header">
+                <h3 data-i18n="btn_new_po">New Purchase Order</h3>
+                <button type="button" class="btn-sm" onclick="closePoCreateModal()">&times;</button>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:8px; margin-bottom:10px;">
+                <div class="field-group">
+                    <label data-i18n="th_supplier">Supplier *</label>
+                    <select id="poSupplierSelect"></select>
+                </div>
+                <div class="field-group">
+                    <label data-i18n="th_expected">Expected Date</label>
+                    <input type="date" id="poExpectedDateInput">
+                </div>
+                <div class="field-group">
+                    <label>Freight Cost (MMK)</label>
+                    <input type="number" id="poFreightInput" min="0" value="0" oninput="recalcPoDraftTotal()">
+                </div>
+                <div class="field-group">
+                    <label>Other Fees (MMK)</label>
+                    <input type="number" id="poOtherFeesInput" min="0" value="0" oninput="recalcPoDraftTotal()">
+                </div>
+            </div>
+            <div class="field-group" style="margin-bottom:10px;">
+                <label>PO Note</label>
+                <input type="text" id="poNoteInput" placeholder="Optional order note / reference">
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <strong style="font-size:14px;">Order Items</strong>
+                <button type="button" class="btn-sm" onclick="addPoDraftLine()"><i class="fa fa-plus"></i> Add Item</button>
+            </div>
+            <div id="poDraftLinesWrap" style="max-height:240px; overflow-y:auto; margin-bottom:10px;"></div>
+
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:14px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                <span>Subtotal: <strong id="poDraftSubtotal">0 MMK</strong></span>
+                <span>Total Landed: <strong id="poDraftGrandTotal" style="color:#0f172a;">0 MMK</strong></span>
+            </div>
+
+            <button type="button" class="btn-checkout" id="createPoBtn" onclick="submitCreatePurchaseOrder()" data-i18n="btn_create_po">Create Purchase Order</button>
+        </div>
+    </div>
+
+    <!-- PHASE 3: RECEIVE PO (GRN) MODAL -->
+    <div class="pos-modal" id="poReceiveModal" onclick="if(event.target===this) closePoReceiveModal()">
+        <div class="pos-modal-box">
+            <div class="pos-modal-header">
+                <h3 data-i18n="modal_receive_po">Receive Purchase Order (GRN)</h3>
+                <button type="button" class="btn-sm" onclick="closePoReceiveModal()">&times;</button>
+            </div>
+            <input type="hidden" id="receivePoIdInput">
+            <p id="receivePoLabel" style="font-weight:700; margin-bottom:10px;"></p>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+                <div class="field-group">
+                    <label>Final Freight Cost (MMK)</label>
+                    <input type="number" id="receivePoFreightInput" min="0" value="0">
+                </div>
+                <div class="field-group">
+                    <label>Final Other Fees (MMK)</label>
+                    <input type="number" id="receivePoOtherFeesInput" min="0" value="0">
+                </div>
+            </div>
+            <div class="field-group" style="margin-bottom:10px;">
+                <label>GRN Note (Optional)</label>
+                <input type="text" id="receivePoNoteInput" placeholder="e.g. All items checked &amp; received">
+            </div>
+            <label style="display:flex; align-items:center; gap:6px; margin-bottom:12px; font-weight:700; font-size:13px;">
+                <input type="checkbox" id="receivePoUpdateCostInput" checked>
+                <span>Update product cost_price with landed unit cost</span>
+            </label>
+            <button type="button" class="btn-checkout" id="confirmReceivePoBtn" onclick="submitReceivePurchaseOrder()" data-i18n="btn_confirm_receive">Confirm Receive &amp; Add Stock</button>
+        </div>
+    </div>
+
+    <!-- PHASE 4: DASHBOARD ALERTS MODAL -->
+    <div class="pos-modal" id="alertsModal" onclick="if(event.target===this) closeAlertsModal()">
+        <div class="pos-modal-box" style="max-width:760px; width:96%; max-height:85vh; overflow-y:auto;">
+            <div class="pos-modal-header">
+                <h3><i class="fa fa-bell" style="color:#dc2626;"></i> Dashboard Alerts</h3>
+                <button type="button" class="btn-sm" onclick="closeAlertsModal()">&times;</button>
+            </div>
+            <div id="alertsModalBody"></div>
+        </div>
+    </div>
+
+    <!-- STICKY BOTTOM MOBILE RECEIPT BAR (Visible on Mobile <= 960px when Register is active) -->
+    <div class="mobile-receipt-bar hidden" id="mobileReceiptBar" onclick="toggleMobileReceiptDrawer(true)">
+        <div class="mrb-left">
+            <span class="mrb-badge" id="mobileCartBadge">0</span>
+            <div>
+                <div class="mrb-title" data-i18n="current_receipt">Current Receipt</div>
+                <div class="mrb-sub" id="mobileCartSub">Tap to view items &amp; checkout</div>
+            </div>
+        </div>
+        <div class="mrb-right">
+            <span class="mrb-total" id="mobileCartTotal">0 MMK</span>
+            <span class="mrb-cta" data-i18n="btn_view_receipt">View &rarr;</span>
+        </div>
+    </div>
+
+    <div class="toast-msg hidden" id="posToast"></div>
+    <script src="pos.js?v=8.8"></script>
 </body>
 </html>
