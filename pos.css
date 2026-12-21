@@ -1,6 +1,7 @@
 /* ==========================================
-   KO SOE LOVE PETS v8.1 — POS TERMINAL STYLES
+   KO SOE LOVE PETS v8.8 — POS TERMINAL STYLES
    Includes Pyidaungsu Myanmar Unicode Font Stack
+   + v8.8 Sync Integration Layer
    ========================================== */
 @font-face {
     font-family: 'Pyidaungsu';
@@ -32,6 +33,7 @@
     --pos-green: #16a34a;
     --pos-amber: #d97706;
     --pos-red: #dc2626;
+    --v88-topbar-h: 0px;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -725,5 +727,109 @@ input, select, button, textarea {
         border-radius: 8px;
         font-weight: 800;
         font-size: 13px;
+    }
+}
+
+/* ==========================================
+   V8.8 SYNC INTEGRATION LAYER
+   Compatible with uploaded kosoelovepets_pos_v88_sync.css
+   in either stylesheet load order (higher specificity)
+   ========================================== */
+header.pos-topbar.v88-topbar {
+    z-index: 100;
+    padding: 10px 18px;
+    gap: 8px 12px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+}
+
+/* Guard: keep #posNavTabs hidden before login despite display:flex !important */
+#posNavTabs.v88-nav-tabs.hidden,
+#posNavTabs.v88-nav-tabs[hidden] {
+    display: none !important;
+}
+
+.v88-nav-badge.hidden {
+    display: none !important;
+}
+
+/* Keep sticky alert banner cleanly below the sticky topbar */
+header.pos-topbar + .v88-alert-banner {
+    top: var(--v88-topbar-h, 0px);
+    z-index: 59;
+}
+
+#posNavTabs.v88-nav-tabs .pos-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+    overflow: visible;
+    flex: 0 0 auto;
+}
+
+#posNavTabs.v88-nav-tabs .v88-nav-badge {
+    margin-left: 4px;
+    pointer-events: none;
+}
+
+@media (min-width: 961px) {
+    header.pos-topbar.v88-topbar .pos-topbar-row1 {
+        display: contents;
+    }
+    header.pos-topbar.v88-topbar .pos-brand {
+        order: 1;
+        flex: 0 0 auto;
+    }
+    header.pos-topbar.v88-topbar .pos-top-right-account {
+        order: 2;
+        margin-left: auto;
+        flex: 0 0 auto;
+    }
+    header.pos-topbar.v88-topbar .pos-user-actions {
+        order: 3;
+        flex: 0 0 auto;
+    }
+    header.pos-topbar.v88-topbar #posNavTabs.v88-nav-tabs {
+        order: 4;
+        flex: 1 0 100%;
+        width: 100%;
+        padding-top: 4px;
+    }
+}
+
+@media (max-width: 960px) {
+    header.pos-topbar.v88-topbar {
+        position: relative;
+        flex-direction: column;
+        align-items: stretch;
+        padding: 10px 12px;
+        gap: 8px;
+    }
+    header.pos-topbar.v88-topbar .pos-topbar-row1 {
+        flex-wrap: wrap;
+        row-gap: 6px;
+    }
+    header.pos-topbar.v88-topbar .pos-top-right-account {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+    header.pos-topbar.v88-topbar #posNavTabs.v88-nav-tabs {
+        width: 100%;
+        padding-bottom: 2px;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+    }
+    header.pos-topbar.v88-topbar #posNavTabs.v88-nav-tabs::-webkit-scrollbar {
+        display: none;
+    }
+    header.pos-topbar.v88-topbar #posNavTabs.v88-nav-tabs .pos-tab-btn {
+        padding: 6px 12px;
+        font-size: 12.5px;
+        height: 34px;
+    }
+    header.pos-topbar + .v88-alert-banner {
+        top: 0;
     }
 }
