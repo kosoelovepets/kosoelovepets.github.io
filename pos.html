@@ -8,6 +8,294 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="kosoelovepets_pos_v88_sync.css?v=8.8">
     <link rel="stylesheet" href="pos.css?v=8.8">
+    <style id="posHamburgerNavPatch">
+        /* Keep sticky topbar single-row on desktop & avoid clipping the fixed drawer */
+        #posTopbar.pos-topbar {
+            position: sticky;
+            top: 0;
+            display: flex !important;
+            flex-direction: row !important;
+            flex-wrap: nowrap !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 10px !important;
+            height: auto !important;
+            min-height: 0 !important;
+            overflow: visible !important;
+            transform: none !important;
+            filter: none !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+
+        /* Raise topbar above page/alert/mobile bar only while drawer is open so modals stay higher when closed */
+        #posTopbar.pos-topbar.pos-has-drawer-open {
+            z-index: 980 !important;
+        }
+
+        #posTopbar .pos-topbar-row1 {
+            order: 1 !important;
+            flex: 1 1 auto !important;
+            min-width: 0 !important;
+            width: auto !important;
+            max-width: none !important;
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 10px !important;
+            flex-wrap: wrap !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        #posTopbar .pos-brand {
+            flex: 0 1 auto !important;
+            display: flex !important;
+            align-items: center !important;
+            gap: 8px !important;
+            min-width: 0 !important;
+            flex-wrap: nowrap !important;
+        }
+
+        #posTopbar .pos-top-right-account {
+            flex: 0 1 auto !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: flex-end !important;
+            gap: 6px !important;
+            flex-wrap: wrap !important;
+            margin-left: auto !important;
+        }
+
+        #posTopbar .pos-user-actions {
+            order: 2 !important;
+            flex: 0 0 auto !important;
+            width: auto !important;
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            gap: 6px !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        /* Upper-left three-bar hamburger button */
+        #posTopbar .pos-hamburger-btn {
+            box-sizing: border-box !important;
+            width: 38px !important;
+            height: 38px !important;
+            min-width: 38px !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            border: 1px solid rgba(255, 255, 255, 0.45) !important;
+            border-radius: 10px !important;
+            background: rgba(255, 255, 255, 0.18) !important;
+            color: #ffffff !important;
+            box-shadow: none !important;
+            line-height: 1 !important;
+            display: inline-flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 5px !important;
+            cursor: pointer !important;
+            flex-shrink: 0 !important;
+            transition: background 0.18s ease, border-color 0.18s ease !important;
+        }
+
+        #posTopbar .pos-hamburger-btn:hover {
+            background: rgba(255, 255, 255, 0.30) !important;
+            border-color: rgba(255, 255, 255, 0.78) !important;
+        }
+
+        #posTopbar .pos-hamburger-btn:focus-visible {
+            outline: 2px solid #ffffff !important;
+            outline-offset: 2px !important;
+        }
+
+        #posTopbar .pos-hamburger-btn .hb-line {
+            display: block !important;
+            flex: 0 0 auto !important;
+            width: 19px !important;
+            height: 2.5px !important;
+            border-radius: 2px !important;
+            background: #ffffff !important;
+            transform-origin: center !important;
+            transition: transform 0.22s ease, opacity 0.18s ease !important;
+        }
+
+        /* Morph ≡ into × when open */
+        #posTopbar .pos-hamburger-btn[aria-expanded="true"] .hb-line:nth-child(1) {
+            transform: translateY(7.5px) rotate(45deg) !important;
+        }
+        #posTopbar .pos-hamburger-btn[aria-expanded="true"] .hb-line:nth-child(2) {
+            opacity: 0 !important;
+        }
+        #posTopbar .pos-hamburger-btn[aria-expanded="true"] .hb-line:nth-child(3) {
+            transform: translateY(-7.5px) rotate(-45deg) !important;
+        }
+
+        /* Hide hamburger button on login screen / when nav is hidden */
+        #posTopbar .pos-hamburger-btn[hidden],
+        #posTopbar .pos-hamburger-btn.hidden,
+        #posTopbar:has(#posNavTabs.hidden) .pos-hamburger-btn,
+        #posTopbar:has(#posNavTabs[hidden]) .pos-hamburger-btn {
+            display: none !important;
+        }
+
+        /* DesignX-inspired dark-slate vertical drawer pinned to upper-left below topbar */
+        #posTopbar #posNavTabs.pos-nav-tabs.v88-nav-tabs {
+            position: fixed !important;
+            top: var(--pos-drawer-top, 60px) !important;
+            left: 0 !important;
+            right: auto !important;
+            bottom: 0 !important;
+            width: 265px !important;
+            max-width: 82vw !important;
+            height: auto !important;
+            margin: 0 !important;
+            padding: 16px 14px 28px !important;
+            background: #2c3e50 !important;
+            border: none !important;
+            border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+            border-radius: 0 !important;
+            box-shadow: 8px 0 28px rgba(15, 23, 42, 0.30) !important;
+            display: flex !important;
+            flex-direction: column !important;
+            flex-wrap: nowrap !important;
+            align-items: stretch !important;
+            justify-content: flex-start !important;
+            gap: 6px !important;
+            overflow-y: auto !important;
+            overscroll-behavior: contain !important;
+            z-index: 985 !important;
+            transform: translateX(-105%) !important;
+            visibility: hidden !important;
+            pointer-events: none !important;
+            transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.24s ease !important;
+        }
+
+        /* Always obey login-screen hiding (class, attribute, or inline display:none) */
+        #posTopbar #posNavTabs.pos-nav-tabs.v88-nav-tabs.hidden,
+        #posTopbar #posNavTabs.pos-nav-tabs.v88-nav-tabs[hidden],
+        #posTopbar #posNavTabs.pos-nav-tabs.v88-nav-tabs[style*="display: none"],
+        #posTopbar #posNavTabs.pos-nav-tabs.v88-nav-tabs[style*="display:none"] {
+            display: none !important;
+            visibility: hidden !important;
+            pointer-events: none !important;
+        }
+
+        #posTopbar #posNavTabs.pos-nav-tabs.v88-nav-tabs.pos-drawer-open:not(.hidden):not([hidden]) {
+            transform: translateX(0) !important;
+            visibility: visible !important;
+            pointer-events: auto !important;
+        }
+
+        /* Vertical tab items (preserves all icons, labels, Myanmar text, badges) */
+        #posTopbar #posNavTabs .pos-tab-btn {
+            width: 100% !important;
+            min-height: 46px !important;
+            padding: 11px 14px !important;
+            margin: 0 !important;
+            border: none !important;
+            border-left: 3px solid transparent !important;
+            border-radius: 10px !important;
+            background: transparent !important;
+            color: #f1f5f9 !important;
+            font-family: inherit !important;
+            font-size: 15px !important;
+            font-weight: 700 !important;
+            line-height: 1.55 !important;
+            text-align: left !important;
+            white-space: normal !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: flex-start !important;
+            gap: 12px !important;
+            cursor: pointer !important;
+            box-shadow: none !important;
+            text-transform: none !important;
+            transition: background 0.16s ease, color 0.16s ease !important;
+        }
+
+        #posTopbar #posNavTabs .pos-tab-btn i {
+            width: 20px !important;
+            text-align: center !important;
+            font-size: 15px !important;
+            flex-shrink: 0 !important;
+        }
+
+        #posTopbar #posNavTabs .pos-tab-btn:hover {
+            background: rgba(255, 255, 255, 0.10) !important;
+            color: #ffffff !important;
+        }
+
+        #posTopbar #posNavTabs .pos-tab-btn.active {
+            background: rgba(255, 117, 140, 0.18) !important;
+            color: #ff9eb0 !important;
+            border-left-color: #ff758c !important;
+        }
+
+        /* Strictly preserve role-based hiding controlled by pos.js */
+        #posTopbar #posNavTabs .pos-tab-btn.hidden,
+        #posTopbar #posNavTabs .pos-tab-btn[hidden],
+        #posTopbar #posNavTabs .pos-tab-btn[style*="display: none"],
+        #posTopbar #posNavTabs .pos-tab-btn[style*="display:none"],
+        #posTopbar #posNavTabs .v88-nav-badge.hidden,
+        #posTopbar #posNavTabs .v88-nav-badge[hidden],
+        #posTopbar #posNavTabs .v88-nav-badge[style*="display: none"],
+        #posTopbar #posNavTabs .v88-nav-badge[style*="display:none"] {
+            display: none !important;
+        }
+
+        #posTopbar #posNavTabs .v88-nav-badge {
+            margin-left: auto !important;
+            background: #ef4444 !important;
+            color: #ffffff !important;
+            font-size: 11px !important;
+            font-weight: 800 !important;
+            min-width: 20px !important;
+            height: 20px !important;
+            padding: 0 6px !important;
+            border-radius: 999px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+
+        /* Click-outside backdrop placed at bottom of <body> so sibling selectors on #v88AlertBanner stay intact */
+        .pos-nav-backdrop {
+            position: fixed;
+            inset: 0;
+            top: var(--pos-drawer-top, 60px);
+            background: rgba(15, 23, 42, 0.42);
+            z-index: 970;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.2s ease, visibility 0.2s ease;
+        }
+
+        .pos-nav-backdrop.pos-drawer-open {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+
+        @media (max-width: 960px) {
+            #posTopbar.pos-topbar {
+                flex-wrap: wrap !important;
+                gap: 6px !important;
+            }
+            #posTopbar .pos-topbar-row1 {
+                flex: 1 1 100% !important;
+            }
+            #posTopbar .pos-user-actions {
+                margin-left: auto !important;
+            }
+        }
+    </style>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -16,6 +304,11 @@
     <header class="pos-topbar v88-topbar" id="posTopbar">
         <div class="pos-topbar-row1">
             <div class="pos-brand">
+                <button type="button" class="pos-hamburger-btn" id="posNavToggleBtn" hidden aria-label="Open navigation menu" aria-controls="posNavTabs" aria-expanded="false">
+                    <span class="hb-line" aria-hidden="true"></span>
+                    <span class="hb-line" aria-hidden="true"></span>
+                    <span class="hb-line" aria-hidden="true"></span>
+                </button>
                 <h1>
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-4px; margin-right:4px;" aria-hidden="true">
                         <circle cx="6.5" cy="8.5" r="2.2"/><circle cx="10.2" cy="5.8" r="2.2"/>
@@ -868,7 +1161,108 @@
         </div>
     </div>
 
+    <div class="pos-nav-backdrop" id="posNavBackdrop" aria-hidden="true"></div>
     <div class="toast-msg hidden" id="posToast"></div>
     <script src="pos.js?v=8.8"></script>
+    <script id="posHamburgerNavScript">
+    (function () {
+        var topbar = document.getElementById('posTopbar');
+        var toggleBtn = document.getElementById('posNavToggleBtn');
+        var navTabs = document.getElementById('posNavTabs');
+        var backdrop = document.getElementById('posNavBackdrop');
+
+        if (!topbar || !toggleBtn || !navTabs || !backdrop) return;
+
+        function isNavAllowed() {
+            if (navTabs.classList.contains('hidden') || navTabs.hasAttribute('hidden')) {
+                return false;
+            }
+            if (navTabs.style && navTabs.style.display === 'none') {
+                return false;
+            }
+            return true;
+        }
+
+        function updateDrawerTop() {
+            var rect = topbar.getBoundingClientRect();
+            var topPx = Math.max(0, Math.round(rect.bottom));
+            document.documentElement.style.setProperty('--pos-drawer-top', topPx + 'px');
+        }
+
+        function setDrawerOpen(open) {
+            var shouldOpen = Boolean(open) && isNavAllowed();
+            if (shouldOpen) {
+                updateDrawerTop();
+            }
+            topbar.classList.toggle('pos-has-drawer-open', shouldOpen);
+            navTabs.classList.toggle('pos-drawer-open', shouldOpen);
+            backdrop.classList.toggle('pos-drawer-open', shouldOpen);
+            toggleBtn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+            toggleBtn.setAttribute('aria-label', shouldOpen ? 'Close navigation menu' : 'Open navigation menu');
+        }
+
+        function syncMenuAvailability() {
+            var allowed = isNavAllowed();
+            if (toggleBtn.hidden !== !allowed) {
+                toggleBtn.hidden = !allowed;
+            }
+            if (!allowed && navTabs.classList.contains('pos-drawer-open')) {
+                setDrawerOpen(false);
+            }
+            updateDrawerTop();
+        }
+
+        toggleBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (!isNavAllowed()) return;
+            setDrawerOpen(!navTabs.classList.contains('pos-drawer-open'));
+        });
+
+        backdrop.addEventListener('click', function () {
+            setDrawerOpen(false);
+        });
+
+        // Preserves each button's existing onclick="switchPosTab(...)", then closes drawer
+        navTabs.addEventListener('click', function (e) {
+            var btn = e.target && e.target.closest ? e.target.closest('.pos-tab-btn') : null;
+            if (btn) {
+                setTimeout(function () {
+                    setDrawerOpen(false);
+                }, 0);
+            }
+        }, true);
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && navTabs.classList.contains('pos-drawer-open')) {
+                setDrawerOpen(false);
+                toggleBtn.focus();
+            }
+        });
+
+        window.addEventListener('resize', updateDrawerTop);
+        window.addEventListener('scroll', function () {
+            if (navTabs.classList.contains('pos-drawer-open')) {
+                updateDrawerTop();
+            }
+        }, { passive: true });
+
+        if (typeof ResizeObserver === 'function') {
+            try {
+                new ResizeObserver(updateDrawerTop).observe(topbar);
+            } catch (err) {}
+        }
+
+        if (typeof MutationObserver === 'function') {
+            try {
+                new MutationObserver(syncMenuAvailability).observe(navTabs, {
+                    attributes: true,
+                    attributeFilter: ['class', 'hidden', 'style']
+                });
+            } catch (err) {}
+        }
+
+        syncMenuAvailability();
+    })();
+    </script>
 </body>
 </html>
