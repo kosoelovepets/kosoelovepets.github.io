@@ -2392,5 +2392,275 @@
     setTimeout(scheduleTag, 800);
 })();
 </script>
+<style id="restockFilterPatch">
+    .rf-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin: 12px 0;
+        padding: 10px 12px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+    }
+    .rf-input {
+        flex: 2;
+        min-width: 220px;
+        height: 36px;
+        padding: 0 12px;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 8px;
+        font-size: 13px;
+        background: #fff;
+    }
+    .rf-select {
+        flex: 1;
+        min-width: 145px;
+        height: 36px;
+        padding: 0 8px;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 8px;
+        font-size: 13px;
+        background: #fff;
+        color: #0f172a;
+    }
+    .rf-clear-btn {
+        height: 36px;
+        padding: 0 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #fff;
+        color: #334155;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .rf-clear-btn:hover { background: #f1f5f9; }
+    .rf-count {
+        font-size: 12px;
+        font-weight: 800;
+        color: #475569;
+        margin-left: auto;
+        white-space: nowrap;
+    }
+    #posRestockTableBody tr.rf-hidden {
+        display: none !important;
+    }
+</style>
+
+<script id="restockFilterScript">
+(function () {
+    if (document.getElementById('restockFilterToolbar')) return;
+
+    var isMutatingDom = false;
+    var obsTimer = null;
+
+    function getProds() {
+        return (typeof products !== 'undefined' && Array.isArray(products)) ? products : [];
+    }
+
+    function buildProdLookup() {
+        var map = {};
+        getProds().forEach(function (p) {
+            if (p && p.sku) map[String(p.sku).trim().toUpperCase()] = p;
+        });
+        return map;
+    }
+
+    function getStockInfo(p, tr) {
+        if (p && typeof getStockForProduct === 'function') return getStockForProduct(p);
+        var status = 'OUT_OF_STOCK';
+        var qty = 0;
+        if (tr && tr.cells[5]) {
+            var badge = tr.cells[5].querySelector('.stock-badge');
+            if (badge && badge.classList.contains('in')) status = 'IN_STOCK';
+            else if (badge && badge.classList.contains('low')) status = 'LOW_STOCK';
+        }
+        if (tr && tr.cells[4]) {
+            qty = parseInt(tr.cells[4].textContent || '0', 10) || 0;
+        }
+        return { qty: qty, status: status };
+    }
+
+    function injectToolbar() {
+        var tbody = document.getElementById('posRestockTableBody');
+        if (!tbody) return false;
+        if (document.getElementById('restockFilterToolbar')) return true;
+
+        var table = tbody.closest('table');
+        var anchor = (table && table.parentElement && table.parentElement.classList.contains('table-responsive'))
+            ? table.parentElement
+            : (table || tbody);
+
+        var bar = document.createElement('div');
+        bar.id = 'restockFilterToolbar';
+        bar.className = 'rf-toolbar';
+        bar.innerHTML = [
+            '<input type="text" id="rfSearchInput" class="rf-input" placeholder="Search SKU, barcode, or product name...">',
+            '<select id="rfCategorySelect" class="rf-select"><option value="ALL">All Categories</option></select>',
+            '<select id="rfStatusSelect" class="rf-select">',
+            '  <option value="ALL">All Stock Status</option>',
+            '  <option value="IN_STOCK">In Stock</option>',
+            '  <option value="LOW_STOCK">Low Stock</option>',
+            '  <option value="OUT_OF_STOCK">Out of Stock</option>',
+            '</select>',
+            '<select id="rfSortSelect" class="rf-select">',
+            '  <option value="DEFAULT">Sort: Default (SKU)</option>',
+            '  <option value="NAME_ASC">Name (A → Z)</option>',
+            '  <option value="NAME_DESC">Name (Z → A)</option>',
+            '  <option value="STOCK_ASC">Stock (Low → High)</option>',
+            '  <option value="STOCK_DESC">Stock (High → Low)</option>',
+            '</select>',
+            '<button type="button" id="rfClearBtn" class="rf-clear-btn">Clear</button>',
+            '<span id="rfCountLabel" class="rf-count"></span>'
+        ].join('\n');
+
+        anchor.parentNode.insertBefore(bar, anchor);
+
+        document.getElementById('rfSearchInput').addEventListener('input', applyFilters);
+        document.getElementById('rfCategorySelect').addEventListener('change', applyFilters);
+        document.getElementById('rfStatusSelect').addEventListener('change', applyFilters);
+        document.getElementById('rfSortSelect').addEventListener('change', applyFilters);
+        document.getElementById('rfClearBtn').addEventListener('click', function () {
+            document.getElementById('rfSearchInput').value = '';
+            document.getElementById('rfCategorySelect').value = 'ALL';
+            document.getElementById('rfStatusSelect').value = 'ALL';
+            document.getElementById('rfSortSelect').value = 'DEFAULT';
+            applyFilters();
+        });
+
+        populateCategories();
+        applyFilters();
+        return true;
+    }
+
+    function populateCategories() {
+        var sel = document.getElementById('rfCategorySelect');
+        if (!sel) return;
+        var current = sel.value || 'ALL';
+        var catSet = {};
+
+        getProds().forEach(function (p) {
+            if (!p || p.is_deleted) return;
+            var t = String(p.type || '').trim();
+            var c = String(p.category || '').trim();
+            if (t) catSet[t] = true;
+            if (t && c) catSet[t + ' / ' + c] = true;
+        });
+
+        var keys = Object.keys(catSet).sort();
+        if (keys.length === 0) return;
+
+        var opts = ['<option value="ALL">All Categories</option>'];
+        keys.forEach(function (k) {
+            var esc = k.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            opts.push('<option value="' + esc + '">' + esc + '</option>');
+        });
+        sel.innerHTML = opts.join('');
+        sel.value = catSet[current] ? current : 'ALL';
+    }
+
+    function applyFilters() {
+        var tbody = document.getElementById('posRestockTableBody');
+        var searchEl = document.getElementById('rfSearchInput');
+        var catEl = document.getElementById('rfCategorySelect');
+        var statusEl = document.getElementById('rfStatusSelect');
+        var sortEl = document.getElementById('rfSortSelect');
+        var countEl = document.getElementById('rfCountLabel');
+        if (!tbody || !searchEl || !catEl || !statusEl || !sortEl) return;
+
+        var q = (searchEl.value || '').toLowerCase().trim();
+        var cat = catEl.value || 'ALL';
+        var status = statusEl.value || 'ALL';
+        var sortMode = sortEl.value || 'DEFAULT';
+
+        var lookup = buildProdLookup();
+        var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
+        var totalActive = 0;
+        var visibleCount = 0;
+        var sortable = [];
+
+        rows.forEach(function (tr) {
+            var skuCell = (tr.cells[0] && tr.cells[0].textContent) ? tr.cells[0].textContent.trim().toUpperCase() : '';
+            var p = (skuCell && skuCell !== '-') ? (lookup[skuCell] || null) : null;
+
+            var isDel = (p && p.is_deleted) ||
+                        tr.classList.contains('pos-is-deleted-row') ||
+                        (tr.textContent || '').indexOf('Deleted (@') !== -1;
+
+            if (isDel) {
+                tr.classList.add('rf-hidden');
+                return;
+            }
+            totalActive++;
+
+            var name = p ? String(p.name || '') : ((tr.cells[1] && tr.cells[1].textContent) || '');
+            var barcode = p ? String(p.barcode || '') : '';
+            var typeStr = p ? String(p.type || '').trim() : '';
+            var fullCat = (tr.cells[2] && tr.cells[2].textContent) ? tr.cells[2].textContent.trim() : typeStr;
+            var stInfo = getStockInfo(p, tr);
+
+            var matchSearch = !q ||
+                skuCell.toLowerCase().indexOf(q) !== -1 ||
+                name.toLowerCase().indexOf(q) !== -1 ||
+                barcode.toLowerCase().indexOf(q) !== -1 ||
+                fullCat.toLowerCase().indexOf(q) !== -1;
+
+            var matchCat = (cat === 'ALL') || (fullCat === cat) || (typeStr === cat);
+            var matchStatus = (status === 'ALL') || (stInfo.status === status);
+
+            var show = matchSearch && matchCat && matchStatus;
+            tr.classList.toggle('rf-hidden', !show);
+            if (show) visibleCount++;
+
+            sortable.push({
+                tr: tr,
+                sku: skuCell,
+                name: name.toLowerCase(),
+                qty: Number(stInfo.qty || 0)
+            });
+        });
+
+        if (sortable.length > 1) {
+            sortable.sort(function (a, b) {
+                if (sortMode === 'NAME_ASC') return a.name.localeCompare(b.name);
+                if (sortMode === 'NAME_DESC') return b.name.localeCompare(a.name);
+                if (sortMode === 'STOCK_ASC') return a.qty - b.qty;
+                if (sortMode === 'STOCK_DESC') return b.qty - a.qty;
+                return a.sku.localeCompare(b.sku);
+            });
+            isMutatingDom = true;
+            sortable.forEach(function (item) { tbody.appendChild(item.tr); });
+            isMutatingDom = false;
+        }
+
+        if (countEl) {
+            countEl.textContent = 'Showing ' + visibleCount + ' of ' + totalActive;
+        }
+    }
+
+    function scheduleRefresh() {
+        clearTimeout(obsTimer);
+        obsTimer = setTimeout(function () {
+            if (!injectToolbar()) return;
+            populateCategories();
+            applyFilters();
+        }, 80);
+    }
+
+    var tbody = document.getElementById('posRestockTableBody');
+    if (tbody && typeof MutationObserver === 'function') {
+        var obs = new MutationObserver(function () {
+            if (isMutatingDom) return;
+            scheduleRefresh();
+        });
+        obs.observe(tbody, { childList: true });
+    }
+
+    injectToolbar();
+    setTimeout(scheduleRefresh, 800);
+})();
+</script>
 </body>
 </html>
