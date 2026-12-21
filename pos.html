@@ -29,6 +29,10 @@
             <div class="pos-top-right-account">
                 <button type="button" class="cashier-chip hidden" id="posShiftChip" onclick="switchPosTab('shifts')" title="Open Register Shifts &amp; Cash Drawer" style="cursor:pointer; border:none;"></button>
                 <span class="cashier-chip hidden" id="posCashierChip"></span>
+                <button type="button" id="posAlertsChip" class="hidden" onclick="openAlertsModal()"
+    style="background:#fee2e2; color:#991b1b; border:none; border-radius:999px; padding:6px 12px; font-weight:800; cursor:pointer; font-size:12px;">
+    <i class="fa fa-bell"></i> Alerts <span id="posAlertsBadge">0</span>
+</button>
                 <button type="button" class="btn-top danger pos-logout-icon-btn hidden" id="posLogoutBtn" onclick="posLogout()" title="Logout">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
