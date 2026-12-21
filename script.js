@@ -665,7 +665,11 @@ async function fetchProducts() {
         applyCurrentFilter();
         updateDashboardMetrics();
     } else {
-        const { data, error } = await supabaseClient.from('products').select('id, created_at, type, category, name, price, exp, img, specs, is_available, updated_by, updated_at, sku, is_deleted, deleted_by, deleted_at, barcode, show_in_pos, base_unit_name').order('created_at', { ascending: false });
+        const { data, error } = await supabaseClient
+    .from('products')
+    .select('id, created_at, type, category, name, price, exp, img, specs, is_available, updated_by, updated_at, sku, is_deleted, deleted_by, deleted_at, barcode, show_in_pos, base_unit_name')
+    .or('is_deleted.is.null,is_deleted.eq.false')
+    .order('created_at', { ascending: false });
         if (error) {
             console.error("Supabase fetch error:", error.message);
             productGrid.innerHTML = `<p style="grid-column: 1/-1; text-align: center; color: #ff4757;">Database connection error: ${error.message}</p>`;
@@ -1075,6 +1079,7 @@ function renderProducts(items) {
     const canDelete = hasPerm('product.delete');
 
     items.forEach(item => {
+        if (item.is_deleted === true) return;
         const card = document.createElement('div');
         const isDeleted = Boolean(item.is_deleted);
         card.className = 'product-card' + (isDeleted ? ' product-faded-deleted' : '');
