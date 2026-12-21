@@ -265,10 +265,10 @@ input:focus, textarea:focus, select:focus { border-color: #ff9a9e; }
 
     .main-menu > li { padding: 8px 10px; }
     .main-menu > li > a { font-size: 15px; }
-
+    
     .banner { height: 175px; }
     .banner-text { font-size: 22px; padding: 6px 12px; width: 95%; line-height: 1.25; }
-
+    
     main { padding: 18px 12px; }
     main h2 { font-size: 22px; margin-bottom: 16px; }
 
@@ -282,7 +282,7 @@ input:focus, textarea:focus, select:focus { border-color: #ff9a9e; }
     .buy-btn { padding: 9px 8px; font-size: 13px; margin-top: auto; }
     .card-admin-actions { margin-top: 8px; gap: 6px; }
     .edit-btn, .delete-btn { padding: 6px 10px; font-size: 12px; flex: 1; }
-
+    
     .cart-header { font-size: 13px; grid-template-columns: 2.2fr 0.9fr 1.1fr 28px; }
     .cart-item { font-size: 13px; grid-template-columns: 2.2fr 0.9fr 1.1fr 28px; padding: 10px 0; }
     .cart-item-info img { width: 38px; height: 38px; }
@@ -295,7 +295,6 @@ input:focus, textarea:focus, select:focus { border-color: #ff9a9e; }
 
     .user-form-grid, .perm-checkbox-grid, .log-filters-bar { grid-template-columns: 1fr; }
 }
-
 /* ==========================================
    V8.6 RESPONSIVE NAV PATCH (TABLET & MOBILE)
    Fixes Home (left) & Turtle (right) clipping
@@ -324,11 +323,11 @@ input:focus, textarea:focus, select:focus { border-color: #ff9a9e; }
         overflow-y: hidden !important;
         -webkit-overflow-scrolling: touch;
         padding: 0 12px !important;
-        scrollbar-width: none;
+        scrollbar-width: none; /* Firefox */
     }
 
     .main-menu::-webkit-scrollbar {
-        display: none;
+        display: none; /* Safari / Chrome */
     }
 
     .main-menu > li {
