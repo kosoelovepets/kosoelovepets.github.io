@@ -467,7 +467,118 @@
             <div class="kpi-box"><small data-i18n="kpi_po_received">Received POs</small><div id="kpiReceivedPos" style="color:#16a34a;">0</div></div>
             <div class="kpi-box"><small data-i18n="kpi_po_landed">Open PO Value (MMK)</small><div id="kpiOpenPoValue">0 MMK</div></div>
         </div>
+        <!-- PHASE 4: PROFIT, MARGIN, OPEX & CAPEX VIEW -->
+<div id="posPnlView" class="pos-panel hidden" style="padding:18px; max-width:1300px; margin:0 auto;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <div>
+            <h2 style="margin:0;">Profit &amp; P&amp;L Report</h2>
+            <small style="color:#64748b;">Server-side gross margin (using <code>cost_price</code>) plus OpEx &amp; CapEx tracking.</small>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn-sm" onclick="setPnlPreset('today')">Today</button>
+            <button type="button" class="btn-sm" onclick="setPnlPreset('7d')">7 Days</button>
+            <button type="button" class="btn-sm" onclick="setPnlPreset('month')">This Month</button>
+            <input type="date" id="pnlDateFrom" style="padding:6px; border:1px solid #cbd5e1; border-radius:6px;">
+            <span>to</span>
+            <input type="date" id="pnlDateTo" style="padding:6px; border:1px solid #cbd5e1; border-radius:6px;">
+            <button type="button" class="btn-sm primary" onclick="loadPnlReport()">Apply</button>
+            <button type="button" class="btn-sm" onclick="exportPnlCsv()"><i class="fa fa-file-csv"></i> Export CSV</button>
+        </div>
+    </div>
 
+    <div id="pnlMissingCostBanner" class="hidden"
+         style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:10px 14px; border-radius:8px; margin-bottom:14px; font-size:13px;"></div>
+
+    <!-- P&L KPI Cards -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:18px;">
+        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:14px;">
+            <small style="color:#64748b;">Net Revenue (<span id="pnlSaleCount">0</span> sales)</small>
+            <div id="pnlKpiRevenue" style="font-size:20px; font-weight:800; color:#0f172a;">0 MMK</div>
+            <small style="color:#64748b;">Discounts: <span id="pnlDiscountVal">0 MMK</span></small>
+        </div>
+        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:14px;">
+            <small style="color:#64748b;">Cost of Goods Sold (COGS)</small>
+            <div id="pnlKpiCogs" style="font-size:20px; font-weight:800; color:#b45309;">0 MMK</div>
+            <small style="color:#64748b;">Units sold: <span id="pnlUnitsSold">0</span></small>
+        </div>
+        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:14px;">
+            <small style="color:#64748b;">Gross Profit</small>
+            <div id="pnlKpiGrossProfit" style="font-size:20px; font-weight:800; color:#16a34a;">0 MMK</div>
+            <small style="color:#64748b;">Gross Margin: <strong id="pnlKpiMargin">0%</strong></small>
+        </div>
+        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:14px;">
+            <small style="color:#64748b;">Operating Expenses (OpEx)</small>
+            <div id="pnlKpiOpex" style="font-size:20px; font-weight:800; color:#dc2626;">0 MMK</div>
+            <small style="color:#64748b;">Rent, salaries, utilities, ads</small>
+        </div>
+        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:14px;">
+            <small style="color:#64748b;">Net Operating Profit</small>
+            <div id="pnlKpiNetProfit" style="font-size:20px; font-weight:800; color:#16a34a;">0 MMK</div>
+            <small style="color:#64748b;">Gross Profit &minus; OpEx</small>
+        </div>
+        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:14px;">
+            <small style="color:#64748b;">CapEx (Assets / Equipment)</small>
+            <div id="pnlKpiCapex" style="font-size:20px; font-weight:800; color:#4f46e5;">0 MMK</div>
+            <small style="color:#64748b;">Cash after CapEx: <span id="pnlCashAfterCapex">0 MMK</span></small>
+        </div>
+    </div>
+
+    <!-- Product Margin Table -->
+    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:14px; margin-bottom:18px; overflow-x:auto;">
+        <h3 style="margin:0 0 8px 0;">Product Gross Profit &amp; Margin</h3>
+        <small style="color:#64748b; display:block; margin-bottom:8px;">Line sales are shown before receipt-level discounts.</small>
+        <table style="width:100%; border-collapse:collapse; font-size:13px;">
+            <thead>
+                <tr style="border-bottom:2px solid #e2e8f0; text-align:left;">
+                    <th style="padding:8px;">SKU</th>
+                    <th style="padding:8px;">Product</th>
+                    <th style="padding:8px;">Qty</th>
+                    <th style="padding:8px;">Line Sales</th>
+                    <th style="padding:8px;">COGS</th>
+                    <th style="padding:8px;">Gross Profit</th>
+                    <th style="padding:8px;">Margin %</th>
+                </tr>
+            </thead>
+            <tbody id="pnlProductTableBody"></tbody>
+        </table>
+    </div>
+
+    <!-- OpEx & CapEx Form + Ledger -->
+    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:14px; overflow-x:auto;">
+        <h3 style="margin:0 0 10px 0;">Record OpEx / CapEx Entry</h3>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px; margin-bottom:12px;">
+            <select id="expTypeInput" style="padding:7px; border:1px solid #cbd5e1; border-radius:6px;">
+                <option value="OPEX">OpEx (Operating Expense)</option>
+                <option value="CAPEX">CapEx (Equipment / Asset)</option>
+            </select>
+            <input type="text" id="expCategoryInput" placeholder="Category (e.g. Rent, Salary)" style="padding:7px; border:1px solid #cbd5e1; border-radius:6px;">
+            <input type="text" id="expDescInput" placeholder="Description" style="padding:7px; border:1px solid #cbd5e1; border-radius:6px;">
+            <input type="number" id="expAmountInput" min="1" step="any" placeholder="Amount (MMK)" style="padding:7px; border:1px solid #cbd5e1; border-radius:6px;">
+            <input type="date" id="expDateInput" style="padding:7px; border:1px solid #cbd5e1; border-radius:6px;">
+            <select id="expPayMethodInput" style="padding:7px; border:1px solid #cbd5e1; border-radius:6px;">
+                <option value="CASH">Cash</option>
+                <option value="BANK">Bank / KBZPay / Wave</option>
+            </select>
+            <input type="text" id="expRefInput" placeholder="Ref / Invoice # (optional)" style="padding:7px; border:1px solid #cbd5e1; border-radius:6px;">
+            <button type="button" id="saveExpenseBtn" class="btn-sm primary" onclick="submitExpenseRecord()">+ Save Entry</button>
+        </div>
+
+        <table style="width:100%; border-collapse:collapse; font-size:13px;">
+            <thead>
+                <tr style="border-bottom:2px solid #e2e8f0; text-align:left;">
+                    <th style="padding:8px;">Date</th>
+                    <th style="padding:8px;">Type</th>
+                    <th style="padding:8px;">Category</th>
+                    <th style="padding:8px;">Description</th>
+                    <th style="padding:8px;">Amount</th>
+                    <th style="padding:8px;">Method / Ref</th>
+                    <th style="padding:8px;">Action</th>
+                </tr>
+            </thead>
+            <tbody id="pnlExpensesTableBody"></tbody>
+        </table>
+    </div>
+</div>
         <!-- Purchase Orders Panel -->
         <div class="pos-panel-card" style="margin-bottom:16px;">
             <div class="subview-header" style="flex-wrap:wrap; gap:10px;">
@@ -704,4 +815,14 @@
     <div class="toast-msg hidden" id="posToast"></div>
     <script src="pos.js?v=8.6-p3"></script>
 </body>
+    <!-- PHASE 4: DASHBOARD ALERTS MODAL -->
+<div id="alertsModal" class="pos-modal" onclick="if(event.target===this) closeAlertsModal();">
+    <div class="pos-modal-card" style="max-width:780px; width:95%; max-height:85vh; overflow-y:auto;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 style="margin:0;"><i class="fa fa-bell" style="color:#dc2626;"></i> Dashboard Alerts</h3>
+            <button type="button" class="btn-sm" onclick="closeAlertsModal()">&times;</button>
+        </div>
+        <div id="alertsModalBody"></div>
+    </div>
+</div>
 </html>
