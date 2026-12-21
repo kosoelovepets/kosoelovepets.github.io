@@ -1809,5 +1809,646 @@
     applyDisplaySortAndFilter();
 })();
 </script>
+<style id="posCategorySortPatch">
+    .pos-filter-toolbar {
+        display: grid;
+        grid-template-columns: minmax(140px, 1fr) minmax(190px, 1.4fr);
+        gap: 10px;
+        margin: 10px 0 8px;
+        align-items: end;
+    }
+
+    .pos-ft-group {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    .pos-ft-group label {
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        margin: 0;
+    }
+
+    .pos-ft-select {
+        width: 100%;
+        height: 40px;
+        padding: 0 12px;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 10px;
+        background: #ffffff;
+        color: #0f172a;
+        font-family: inherit;
+        font-size: 13.5px;
+        font-weight: 700;
+        cursor: pointer;
+        outline: none;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .pos-ft-select:hover {
+        border-color: #ff758c;
+    }
+
+    .pos-ft-select:focus {
+        border-color: #ff758c;
+        box-shadow: 0 0 0 3px rgba(255, 117, 140, 0.18);
+    }
+
+    .pos-sort-status-note {
+        margin: 0 0 10px;
+        padding: 6px 10px;
+        border-radius: 8px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        color: #475569;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    #posCategoryPills.pos-pills-converted {
+        display: none !important;
+    }
+
+    #posProductGrid > .pos-sort-hidden {
+        display: none !important;
+    }
+
+    @media (max-width: 640px) {
+        .pos-filter-toolbar {
+            grid-template-columns: 1fr;
+            gap: 8px;
+        }
+    }
+</style>
+
+<script id="posCategorySortScript">
+(function () {
+    var catPillsWrap = document.getElementById('posCategoryPills');
+    var productGrid = document.getElementById('posProductGrid');
+    var searchInput = document.getElementById('posSearchInput');
+    if (!catPillsWrap || !productGrid) return;
+    if (document.getElementById('posFilterToolbar')) return;
+
+    // Live read-only analytics cache (NEVER writes to Supabase or modifies products[])
+    var liveAnalytics = {
+        loadedAt: 0,
+        loading: false,
+        salesQtyBySku: {},
+        salesFreqBySku: {},
+        lastSoldBySku: {},
+        lastRestockBySku: {},
+        costPriceBySku: {},
+        salesLoaded: false,
+        restockLoaded: false,
+        costLoaded: false
+    };
+
+    function getProductsRef() {
+        return (typeof products !== 'undefined' && Array.isArray(products)) ? products : [];
+    }
+    function getStockMapRef() {
+        return (typeof stockMap !== 'undefined' && stockMap) ? stockMap : {};
+    }
+    function getLowThresholdRef() {
+        return (typeof lowThreshold !== 'undefined' && Number(lowThreshold) > 0) ? Number(lowThreshold) : 15;
+    }
+    function getSupabaseRef() {
+        return (typeof supabaseClient !== 'undefined' && supabaseClient) ? supabaseClient : null;
+    }
+    function getCurrentUserRef() {
+        return (typeof currentUser !== 'undefined' && currentUser) ? currentUser : null;
+    }
+
+    // 1. Build Category Dropdown + Advanced Sort/Filter Dropdown toolbar
+    var toolbar = document.createElement('div');
+    toolbar.id = 'posFilterToolbar';
+    toolbar.className = 'pos-filter-toolbar';
+
+    var catGroup = document.createElement('div');
+    catGroup.className = 'pos-ft-group pos-ft-cat';
+    var catLabel = document.createElement('label');
+    catLabel.setAttribute('for', 'posCategoryDropdown');
+    catLabel.textContent = 'Category';
+    var catSelect = document.createElement('select');
+    catSelect.id = 'posCategoryDropdown';
+    catSelect.className = 'pos-ft-select';
+    catSelect.setAttribute('aria-label', 'Filter by category');
+
+    var pillButtons = Array.prototype.slice.call(catPillsWrap.querySelectorAll('.cat-pill'));
+    pillButtons.forEach(function (btn, idx) {
+        var opt = document.createElement('option');
+        opt.value = String(idx);
+        opt.textContent = (btn.textContent || '').trim();
+        if (btn.classList.contains('active')) opt.selected = true;
+        catSelect.appendChild(opt);
+    });
+
+    catSelect.addEventListener('change', function () {
+        var idx = parseInt(catSelect.value, 10);
+        var btn = pillButtons[idx];
+        if (btn) btn.click();
+        setTimeout(applyDisplaySortAndFilter, 60);
+    });
+
+    catGroup.appendChild(catLabel);
+    catGroup.appendChild(catSelect);
+
+    var sortGroup = document.createElement('div');
+    sortGroup.className = 'pos-ft-group pos-ft-sort';
+    var sortLabel = document.createElement('label');
+    sortLabel.setAttribute('for', 'posSortSelect');
+    sortLabel.textContent = 'Sort / Filter';
+    var sortSelect = document.createElement('select');
+    sortSelect.id = 'posSortSelect';
+    sortSelect.className = 'pos-ft-select';
+    sortSelect.setAttribute('aria-label', 'Sort or filter products');
+
+    var sortGroups = [
+        {
+            label: 'Default',
+            options: [
+                ['default', 'Default Order (SKU)']
+            ]
+        },
+        {
+            label: 'Price Sorting',
+            options: [
+                ['price_asc', 'Price: Lowest to Highest'],
+                ['price_desc', 'Price: Highest to Lowest']
+            ]
+        },
+        {
+            label: 'Alphabetical Sorting',
+            options: [
+                ['name_asc', 'Product Name: A to Z'],
+                ['name_desc', 'Product Name: Z to A']
+            ]
+        },
+        {
+            label: 'Inventory Sorting',
+            options: [
+                ['stock_desc', 'Highest Stock Quantity'],
+                ['stock_asc', 'Lowest Stock Quantity'],
+                ['stock_out', 'Products with No Stock (0)'],
+                ['stock_low', 'Low Stock Products'],
+                ['restock_newest', 'Recently Stocked In'],
+                ['restock_oldest', 'Oldest Stock-In Date']
+            ]
+        },
+        {
+            label: 'Date Sorting',
+            options: [
+                ['added_newest', 'Recently Added Products'],
+                ['added_oldest', 'Oldest Products'],
+                ['updated_newest', 'Recently Updated Products'],
+                ['updated_oldest', 'Oldest Updated Products']
+            ]
+        },
+        {
+            label: 'Category Sorting',
+            options: [
+                ['cat_group', 'Group by Category'],
+                ['cat_asc', 'Category: A to Z'],
+                ['cat_desc', 'Category: Z to A']
+            ]
+        },
+        {
+            label: 'Sales, Expiry & Profit',
+            options: [
+                ['sales_best', 'Best-Selling Products'],
+                ['sales_least', 'Least-Selling Products'],
+                ['sales_freq', 'Most Frequently Purchased'],
+                ['sales_recent', 'Recently Sold'],
+                ['exp_soon', 'Expiring Soon'],
+                ['exp_expired', 'Expired Products'],
+                ['margin_desc', 'Highest Profit Margin'],
+                ['margin_asc', 'Lowest Profit Margin']
+            ]
+        }
+    ];
+
+    sortGroups.forEach(function (g) {
+        var og = document.createElement('optgroup');
+        og.label = g.label;
+        g.options.forEach(function (pair) {
+            var opt = document.createElement('option');
+            opt.value = pair[0];
+            opt.textContent = pair[1];
+            og.appendChild(opt);
+        });
+        sortSelect.appendChild(og);
+    });
+
+    try {
+        var savedSort = localStorage.getItem('pos_display_sort_mode');
+        if (savedSort && sortSelect.querySelector('option[value="' + savedSort + '"]')) {
+            sortSelect.value = savedSort;
+        }
+    } catch (e) {}
+
+    var statusNote = document.createElement('div');
+    statusNote.id = 'posSortStatusNote';
+    statusNote.className = 'pos-sort-status-note';
+    statusNote.hidden = true;
+
+    sortSelect.addEventListener('change', function () {
+        try {
+            localStorage.setItem('pos_display_sort_mode', sortSelect.value);
+        } catch (e) {}
+        maybeFetchLiveAnalytics(sortSelect.value);
+        applyDisplaySortAndFilter();
+    });
+
+    sortGroup.appendChild(sortLabel);
+    sortGroup.appendChild(sortSelect);
+
+    toolbar.appendChild(catGroup);
+    toolbar.appendChild(sortGroup);
+    catPillsWrap.parentNode.insertBefore(toolbar, catPillsWrap);
+    catPillsWrap.parentNode.insertBefore(statusNote, catPillsWrap);
+
+    catPillsWrap.classList.add('pos-pills-converted');
+
+    function syncCategoryLabels() {
+        var btns = catPillsWrap.querySelectorAll('.cat-pill');
+        Array.prototype.forEach.call(btns, function (btn, idx) {
+            var opt = catSelect.options[idx];
+            if (opt) opt.textContent = (btn.textContent || '').trim();
+            if (btn.classList.contains('active')) catSelect.value = String(idx);
+        });
+    }
+
+    // 2. Read-only live Supabase analytics loader (caches for 60s)
+    function needsAnalytics(mode) {
+        return (
+            mode === 'sales_best' ||
+            mode === 'sales_least' ||
+            mode === 'sales_freq' ||
+            mode === 'sales_recent' ||
+            mode === 'restock_newest' ||
+            mode === 'restock_oldest' ||
+            mode === 'margin_desc' ||
+            mode === 'margin_asc'
+        );
+    }
+
+    async function maybeFetchLiveAnalytics(mode, force) {
+        if (!force && !needsAnalytics(mode)) return;
+        var sb = getSupabaseRef();
+        if (!sb || !getCurrentUserRef()) return;
+        if (liveAnalytics.loading) return;
+        var now = Date.now();
+        if (!force && liveAnalytics.loadedAt > 0 && (now - liveAnalytics.loadedAt) < 60000) return;
+
+        liveAnalytics.loading = true;
+        statusNote.textContent = 'Loading live Supabase data for sorting...';
+        statusNote.hidden = false;
+
+        try {
+            var tasks = [];
+
+            // A. Live Sales History -> Best-Selling, Least-Selling, Most Frequent, Recently Sold
+            tasks.push((async function () {
+                try {
+                    var res = await sb
+                        .from('pos_sales')
+                        .select('id, created_at, status, pos_sale_items(product_sku, qty)')
+                        .eq('status', 'COMPLETED')
+                        .order('id', { ascending: false })
+                        .limit(500);
+                    if (!res.error && Array.isArray(res.data)) {
+                        var qtyMap = {};
+                        var freqMap = {};
+                        var lastMap = {};
+                        res.data.forEach(function (sale) {
+                            var saleTs = Date.parse(sale.created_at || '') || 0;
+                            var seenSkus = {};
+                            (sale.pos_sale_items || []).forEach(function (item) {
+                                var sku = String(item.product_sku || '').trim().toUpperCase();
+                                if (!sku) return;
+                                qtyMap[sku] = (qtyMap[sku] || 0) + (Number(item.qty) || 0);
+                                if (!seenSkus[sku]) {
+                                    seenSkus[sku] = true;
+                                    freqMap[sku] = (freqMap[sku] || 0) + 1;
+                                }
+                                if (saleTs > (lastMap[sku] || 0)) {
+                                    lastMap[sku] = saleTs;
+                                }
+                            });
+                        });
+                        liveAnalytics.salesQtyBySku = qtyMap;
+                        liveAnalytics.salesFreqBySku = freqMap;
+                        liveAnalytics.lastSoldBySku = lastMap;
+                        liveAnalytics.salesLoaded = true;
+                    }
+                } catch (e) {}
+            })());
+
+            // B. Live Stock Movements (RESTOCK + PO_RECEIVE) -> Recently Stocked In / Oldest Stock-In
+            tasks.push((async function () {
+                try {
+                    var r1 = await sb.rpc('rpc_get_stock_movements_filtered', {
+                        p_limit: 500, p_offset: 0, p_movement_type: 'RESTOCK', p_direction: 'IN'
+                    });
+                    var r2 = await sb.rpc('rpc_get_stock_movements_filtered', {
+                        p_limit: 500, p_offset: 0, p_movement_type: 'PO_RECEIVE', p_direction: 'IN'
+                    });
+                    var restockMap = {};
+                    function ingest(resObj) {
+                        if (!resObj || resObj.error || !resObj.data || !Array.isArray(resObj.data.rows)) return false;
+                        resObj.data.rows.forEach(function (m) {
+                            var sku = String(m.product_sku || '').trim().toUpperCase();
+                            var ts = Date.parse(m.created_at || '') || 0;
+                            if (sku && ts > (restockMap[sku] || 0)) {
+                                restockMap[sku] = ts;
+                            }
+                        });
+                        return true;
+                    }
+                    var ok1 = ingest(r1);
+                    var ok2 = ingest(r2);
+                    if (ok1 || ok2) {
+                        liveAnalytics.lastRestockBySku = restockMap;
+                        liveAnalytics.restockLoaded = true;
+                    }
+                } catch (e) {}
+            })());
+
+            // C. Live Cost Price -> Highest / Lowest Profit Margin (read-only)
+            tasks.push((async function () {
+                try {
+                    var cRes = await sb.from('products').select('sku, cost_price');
+                    if (!cRes.error && Array.isArray(cRes.data)) {
+                        var costMap = {};
+                        cRes.data.forEach(function (row) {
+                            var sku = String(row.sku || '').trim().toUpperCase();
+                            if (sku && row.cost_price !== null && row.cost_price !== undefined) {
+                                costMap[sku] = Number(row.cost_price);
+                            }
+                        });
+                        liveAnalytics.costPriceBySku = costMap;
+                        liveAnalytics.costLoaded = true;
+                    }
+                } catch (e) {}
+            })());
+
+            await Promise.all(tasks);
+            liveAnalytics.loadedAt = Date.now();
+        } finally {
+            liveAnalytics.loading = false;
+            applyDisplaySortAndFilter();
+        }
+    }
+
+    // 3. Date parser for `products.exp` (supports YYYY-MM-DD, D/M/YY, "Feb 2028", and ranges)
+    function parseExpiryDate(rawVal) {
+        if (rawVal === null || rawVal === undefined) return null;
+        var raw = String(rawVal).trim();
+        if (!raw || /^n\/?a$/i.test(raw)) return null;
+        var firstPart = raw.split(/[-–]/)[0].trim();
+
+        if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+            var iso = new Date(raw + 'T00:00:00').getTime();
+            return isNaN(iso) ? null : iso;
+        }
+        var dmy = firstPart.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+        if (dmy) {
+            var day = parseInt(dmy[1], 10);
+            var mon = parseInt(dmy[2], 10) - 1;
+            var yr = parseInt(dmy[3], 10);
+            if (yr < 100) yr += 2000;
+            var d = new Date(yr, mon, day).getTime();
+            return isNaN(d) ? null : d;
+        }
+        var parsed = Date.parse(firstPart);
+        return isNaN(parsed) ? null : parsed;
+    }
+
+    function extractCardMeta(card, index, prodBySku, sMap, thresh) {
+        var skuEl = card.querySelector('.sku-tag');
+        var sku = skuEl ? skuEl.textContent.trim().toUpperCase() : '';
+        var rec = (sku && prodBySku[sku]) ? prodBySku[sku] : null;
+        var stRec = (sku && sMap[sku]) ? sMap[sku] : null;
+
+        var price = rec ? (Number(rec.price) || 0) : 0;
+        if (!rec) {
+            var pm = (card.textContent || '').match(/([\d,]+(?:\.\d+)?)\s*MMK/i);
+            if (pm) price = parseFloat(pm[1].replace(/,/g, '')) || 0;
+        }
+
+        var stock = 0;
+        if (rec) {
+            stock = (rec.is_available === false) ? 0 : (stRec ? Number(stRec.stock_qty || 0) : 0);
+        } else {
+            var txt = card.textContent || '';
+            var om = txt.match(/\bOut\s*\(\s*(\d+)\s*\)/i);
+            var sm = txt.match(/(?:Stock:|ကျန်:)\s*(\d+)/i);
+            stock = om ? (parseInt(om[1], 10) || 0) : (sm ? (parseInt(sm[1], 10) || 0) : 0);
+        }
+
+        var nameEl = card.querySelector('.pos-tile-name');
+        var name = rec && rec.name ? String(rec.name) : (nameEl ? nameEl.textContent.trim() : '');
+        var catType = rec ? String(rec.type || '') : '';
+        var catSub = rec ? String(rec.category || '') : '';
+        var expTs = rec ? parseExpiryDate(rec.exp) : null;
+
+        var addedTs = rec ? (Date.parse(rec.created_at || '') || 0) : 0;
+        var updatedTs = rec ? (Date.parse(rec.updated_at || '') || 0) : 0;
+        var restockTs = (sku && liveAnalytics.lastRestockBySku[sku]) || (stRec ? (Date.parse(stRec.updated_at || '') || 0) : 0);
+
+        var soldQty = (sku && liveAnalytics.salesQtyBySku[sku]) ? liveAnalytics.salesQtyBySku[sku] : 0;
+        var soldFreq = (sku && liveAnalytics.salesFreqBySku[sku]) ? liveAnalytics.salesFreqBySku[sku] : 0;
+        var lastSoldTs = (sku && liveAnalytics.lastSoldBySku[sku]) ? liveAnalytics.lastSoldBySku[sku] : 0;
+
+        var cost = (sku && liveAnalytics.costPriceBySku[sku] !== undefined) ? liveAnalytics.costPriceBySku[sku] : NaN;
+        var margin = (!isNaN(cost) && price > 0) ? (((price - cost) / price) * 100) : NaN;
+
+        return {
+            el: card,
+            index: index,
+            sku: sku,
+            name: name.toLowerCase(),
+            price: price,
+            stock: stock,
+            lowThresh: thresh,
+            catFull: (catType + ' ' + catSub).trim().toLowerCase(),
+            expTs: expTs,
+            addedTs: addedTs,
+            updatedTs: updatedTs,
+            restockTs: restockTs,
+            soldQty: soldQty,
+            soldFreq: soldFreq,
+            lastSoldTs: lastSoldTs,
+            margin: margin
+        };
+    }
+
+    var isApplying = false;
+    function applyDisplaySortAndFilter() {
+        if (isApplying) return;
+        isApplying = true;
+        try {
+            var mode = sortSelect.value || 'default';
+            var cards = Array.prototype.slice.call(productGrid.children).filter(function (el) {
+                return el.nodeType === 1 && el.classList.contains('pos-item-tile');
+            });
+            if (cards.length === 0) {
+                statusNote.hidden = true;
+                return;
+            }
+
+            var prodBySku = {};
+            getProductsRef().forEach(function (p) {
+                if (p && p.sku) prodBySku[String(p.sku).trim().toUpperCase()] = p;
+            });
+            var sMap = getStockMapRef();
+            var thresh = getLowThresholdRef();
+
+            var items = cards.map(function (c, i) {
+                return extractCardMeta(c, i, prodBySku, sMap, thresh);
+            });
+
+            var todayMs = new Date().setHours(0, 0, 0, 0);
+            var noteMsg = '';
+
+            items.forEach(function (it) {
+                it.el.classList.remove('pos-sort-hidden');
+            });
+
+            items.sort(function (a, b) {
+                switch (mode) {
+                    case 'price_asc': return a.price - b.price || a.index - b.index;
+                    case 'price_desc': return b.price - a.price || a.index - b.index;
+                    case 'name_asc': return a.name.localeCompare(b.name) || a.index - b.index;
+                    case 'name_desc': return b.name.localeCompare(a.name) || a.index - b.index;
+                    case 'stock_desc': return b.stock - a.stock || a.index - b.index;
+                    case 'stock_asc':
+                    case 'stock_out':
+                    case 'stock_low':
+                        return a.stock - b.stock || a.index - b.index;
+                    case 'restock_newest': return b.restockTs - a.restockTs || a.index - b.index;
+                    case 'restock_oldest':
+                        if (!a.restockTs && !b.restockTs) return a.index - b.index;
+                        if (!a.restockTs) return 1;
+                        if (!b.restockTs) return -1;
+                        return a.restockTs - b.restockTs;
+                    case 'added_newest': return b.addedTs - a.addedTs || b.sku.localeCompare(a.sku);
+                    case 'added_oldest':
+                        if (!a.addedTs && !b.addedTs) return a.sku.localeCompare(b.sku);
+                        if (!a.addedTs) return 1;
+                        if (!b.addedTs) return -1;
+                        return a.addedTs - b.addedTs;
+                    case 'updated_newest': return b.updatedTs - a.updatedTs || a.index - b.index;
+                    case 'updated_oldest':
+                        if (!a.updatedTs && !b.updatedTs) return a.index - b.index;
+                        if (!a.updatedTs) return 1;
+                        if (!b.updatedTs) return -1;
+                        return a.updatedTs - b.updatedTs;
+                    case 'cat_group':
+                    case 'cat_asc':
+                        return a.catFull.localeCompare(b.catFull) || a.name.localeCompare(b.name);
+                    case 'cat_desc':
+                        return b.catFull.localeCompare(a.catFull) || a.name.localeCompare(b.name);
+                    case 'exp_soon':
+                    case 'exp_expired':
+                        if (a.expTs === null && b.expTs === null) return a.index - b.index;
+                        if (a.expTs === null) return 1;
+                        if (b.expTs === null) return -1;
+                        return a.expTs - b.expTs;
+                    case 'sales_best': return b.soldQty - a.soldQty || a.index - b.index;
+                    case 'sales_least': return a.soldQty - b.soldQty || a.index - b.index;
+                    case 'sales_freq': return b.soldFreq - a.soldFreq || a.index - b.index;
+                    case 'sales_recent': return b.lastSoldTs - a.lastSoldTs || a.index - b.index;
+                    case 'margin_desc':
+                        if (isNaN(a.margin) && isNaN(b.margin)) return a.index - b.index;
+                        if (isNaN(a.margin)) return 1;
+                        if (isNaN(b.margin)) return -1;
+                        return b.margin - a.margin;
+                    case 'margin_asc':
+                        if (isNaN(a.margin) && isNaN(b.margin)) return a.index - b.index;
+                        if (isNaN(a.margin)) return 1;
+                        if (isNaN(b.margin)) return -1;
+                        return a.margin - b.margin;
+                    default:
+                        return a.sku && b.sku ? a.sku.localeCompare(b.sku) : a.index - b.index;
+                }
+            });
+
+            var visibleCount = 0;
+            items.forEach(function (it, pos) {
+                it.el.style.order = String(pos);
+                var hide = false;
+                if (mode === 'stock_out' && it.stock > 0) hide = true;
+                if (mode === 'stock_low' && (it.stock <= 0 || it.stock > it.lowThresh)) hide = true;
+                if (mode === 'exp_expired' && (it.expTs === null || it.expTs > todayMs)) hide = true;
+                if (hide) it.el.classList.add('pos-sort-hidden');
+                else visibleCount++;
+            });
+
+            if (mode === 'stock_out') {
+                noteMsg = 'Showing ' + visibleCount + ' out-of-stock product(s).';
+            } else if (mode === 'stock_low') {
+                noteMsg = 'Showing ' + visibleCount + ' low-stock product(s) (1 to ' + thresh + ').';
+            } else if (mode === 'exp_expired') {
+                noteMsg = 'Showing ' + visibleCount + ' expired product(s).';
+            } else if ((mode === 'sales_best' || mode === 'sales_least' || mode === 'sales_freq' || mode === 'sales_recent') && liveAnalytics.salesLoaded) {
+                noteMsg = 'Sorted using live completed sales from Supabase (last 500 receipts).';
+            } else if ((mode === 'restock_newest' || mode === 'restock_oldest') && liveAnalytics.restockLoaded) {
+                noteMsg = 'Sorted using live RESTOCK & PO_RECEIVE stock movements from Supabase.';
+            } else if ((mode === 'margin_desc' || mode === 'margin_asc') && liveAnalytics.costLoaded) {
+                noteMsg = 'Sorted using live price & cost_price from Supabase.';
+            }
+
+            if (noteMsg) {
+                statusNote.textContent = noteMsg;
+                statusNote.hidden = false;
+            } else {
+                statusNote.hidden = true;
+            }
+        } finally {
+            isApplying = false;
+        }
+    }
+
+    // Re-apply sort whenever pos.js re-renders the grid (search, refresh, realtime sync)
+    var observerTimer = null;
+    if (typeof MutationObserver === 'function') {
+        try {
+            new MutationObserver(function () {
+                if (isApplying) return;
+                clearTimeout(observerTimer);
+                observerTimer = setTimeout(function () {
+                    applyDisplaySortAndFilter();
+                }, 40);
+            }).observe(productGrid, { childList: true });
+
+            new MutationObserver(syncCategoryLabels).observe(catPillsWrap, {
+                subtree: true,
+                attributes: true,
+                attributeFilter: ['class']
+            });
+        } catch (err) {}
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', function () {
+            setTimeout(applyDisplaySortAndFilter, 80);
+        });
+    }
+
+    syncCategoryLabels();
+    applyDisplaySortAndFilter();
+    setTimeout(function () {
+        if (needsAnalytics(sortSelect.value)) {
+            maybeFetchLiveAnalytics(sortSelect.value);
+        }
+    }, 800);
+})();
+</script>
 </body>
 </html>
