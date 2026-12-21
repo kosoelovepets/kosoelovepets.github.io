@@ -1,7 +1,8 @@
 // ==========================================
-// KO SOE LOVE PETS v8.6-p3 (Fixed) — POS TERMINAL ENGINE
+// KO SOE LOVE PETS v8.7-p4 — POS TERMINAL ENGINE
 // Supports Pyidaungsu Myanmar Unicode + EN/MM Language Switcher
 // Includes Phase 2 (Shifts & Drawer) + Phase 3 (Suppliers & POs)
+// + Phase 4 (Profit & P&L / OpEx & CapEx, Alerts, Delete Supplier/PO)
 // ==========================================
 const SUPABASE_URL = 'https://moggsrqzhygvavsdcanh.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1vZ2dzcnF6aHlndmF2c2RjYW5oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0NzE0NzYsImV4cCI6MjExMDA0NzQ3Nn0.l8Et78xU1eo6f7UND-0ONHPPJfM_oJ-qEMyKUAZoPIU';
@@ -37,6 +38,10 @@ let shiftsHistory = [];
 // Phase 3 State
 let suppliersList = [];
 let purchaseOrdersList = [];
+
+// Phase 4 State
+let lastPnlData = null;
+let lastExpensesList = [];
 
 function makeIdempotencyKey(prefix) {
     if (window.crypto && typeof window.crypto.randomUUID === 'function') {
@@ -185,7 +190,9 @@ const posTranslations = {
         btn_save_supplier: "Save Supplier",
         btn_create_po: "Create Purchase Order",
         modal_receive_po: "Receive Purchase Order (GRN)",
-        btn_confirm_receive: "Confirm Receive & Add Stock"
+        btn_confirm_receive: "Confirm Receive & Add Stock",
+        tab_pnl: "Profit & P&L",
+        btn_alerts: "Alerts"
     },
     mm: {
         pos_title: "ကိုစိုး Love Pets POS စနစ်",
@@ -317,7 +324,9 @@ const posTranslations = {
         btn_save_supplier: "သိမ်းဆည်းမည်",
         btn_create_po: "PO ဖွင့်မည်",
         modal_receive_po: "ပစ္စည်းလက်ခံရန် (GRN)",
-        btn_confirm_receive: "လက်ခံပြီး လက်ကျန်ထည့်မည်"
+        btn_confirm_receive: "လက်ခံပြီး လက်ကျန်ထည့်မည်",
+        tab_pnl: "အမြတ် / အရှုံး (P&L)",
+        btn_alerts: "သတိပေးချက်"
     }
 };
 
@@ -370,6 +379,7 @@ initSupabase();
 
 function showPosToast(msg) {
     const el = document.getElementById('posToast');
+    if (!el) return;
     el.innerText = msg;
     el.classList.remove('hidden');
     setTimeout(() => el.classList.add('hidden'), 2600);
@@ -505,6 +515,15 @@ async function activatePosWorkspace() {
     const shiftChip = document.getElementById('posShiftChip');
     if (shiftChip) shiftChip.classList.remove('hidden');
 
+    // Phase 4 UI toggles (null-safe for backward compatibility)
+    const alertsChip = document.getElementById('posAlertsChip');
+    if (alertsChip) alertsChip.classList.remove('hidden');
+    const navPnlBtn = document.getElementById('navPnlBtn');
+    if (navPnlBtn) {
+        const canViewPnl = currentUser.role === 'SUPER_ADMIN' || currentUser.role === 'ADMIN' || hasPosPerm('pos.pnl');
+        navPnlBtn.classList.toggle('hidden', !canViewPnl);
+    }
+
     await refreshPosData();
     subscribeRealtimeStock();
     resetPosInactivityTimer();
@@ -523,7 +542,7 @@ async function activatePosWorkspace() {
 }
 
 function switchPosTab(tab) {
-    ['navRegisterBtn', 'navRestockBtn', 'navHistoryBtn', 'navShiftsBtn', 'navSuppliersBtn'].forEach(id => {
+    ['navRegisterBtn', 'navRestockBtn', 'navHistoryBtn', 'navShiftsBtn', 'navSuppliersBtn', 'navPnlBtn'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.remove('active');
     });
@@ -534,6 +553,8 @@ function switchPosTab(tab) {
     if (sv) sv.classList.add('hidden');
     const supv = document.getElementById('posSuppliersView');
     if (supv) supv.classList.add('hidden');
+    const pnlv = document.getElementById('posPnlView');
+    if (pnlv) pnlv.classList.add('hidden');
     const mrb = document.getElementById('mobileReceiptBar');
     if (mrb) mrb.classList.toggle('hidden', tab !== 'register');
 
@@ -561,6 +582,12 @@ function switchPosTab(tab) {
         if (btn) btn.classList.add('active');
         if (supv) supv.classList.remove('hidden');
         loadSuppliersAndPos();
+    } else if (tab === 'pnl') {
+        const btn = document.getElementById('navPnlBtn');
+        if (btn) btn.classList.add('active');
+        if (pnlv) pnlv.classList.remove('hidden');
+        initPnlDefaultDates();
+        loadPnlReport();
     }
 }
 
@@ -613,6 +640,7 @@ async function refreshPosData() {
     renderPosCatalog();
     renderRestockTable();
     updateKpiStrip();
+    renderDashboardAlertsBadge();
 }
 
 function subscribeRealtimeStock() {
@@ -1041,7 +1069,7 @@ function renderRestockTable() {
                 <td><strong style="font-size:16px;">${isDeleted ? '-' : st.qty}</strong></td>
                 <td><span class="stock-badge ${badgeClass}">${label}</span></td>
                 <td>
-                    ${isDeleted 
+                    ${isDeleted
                         ? `<span style="color:#b91c1c; font-weight:800; font-size:12px;"><i class="fa fa-ban"></i> Archived</span>`
                         : `<button type="button" class="btn-sm primary" onclick="openRestockModal(${p.id})" ${!p.sku ? 'disabled' : ''}><i class="fa fa-plus-circle"></i> ${tPos('btn_stock_in')}</button>`
                     }
@@ -1309,7 +1337,7 @@ function exportStockCsv() {
         const st = getStockForProduct(p);
         rows.push([p.sku || '', p.name, `${p.type}/${p.category}`, p.price, st.qty, st.status, nowStr]);
     });
-    downloadCsvFile(`KoSoeLovePets_Stock_${new Date().toISOString().slice(0,10)}.csv`, rows);
+    downloadCsvFile(`KoSoeLovePets_Stock_${new Date().toISOString().slice(0, 10)}.csv`, rows);
 }
 
 function exportSalesCsv() {
@@ -1329,7 +1357,7 @@ function exportSalesCsv() {
             s.customer_note || ''
         ]);
     });
-    downloadCsvFile(`KoSoeLovePets_Sales_${new Date().toISOString().slice(0,10)}.csv`, rows);
+    downloadCsvFile(`KoSoeLovePets_Sales_${new Date().toISOString().slice(0, 10)}.csv`, rows);
 }
 
 // ==========================================
@@ -1787,12 +1815,14 @@ async function loadSuppliersAndPos() {
 
     renderSuppliersTable();
     renderPurchaseOrdersTable();
+    renderDashboardAlertsBadge();
 }
 
 function renderSuppliersTable() {
     const tbody = document.getElementById('posSuppliersTableBody');
     if (!tbody) return;
     const q = (document.getElementById('supSearchInput')?.value || '').toLowerCase().trim();
+    const isAdmin = currentUser && (currentUser.role === 'SUPER_ADMIN' || currentUser.role === 'ADMIN');
 
     const rows = suppliersList.filter(s => {
         if (!q) return true;
@@ -1820,7 +1850,10 @@ function renderSuppliersTable() {
                 <td>${s.lead_time_days ?? '—'}</td>
                 <td><span class="stock-badge ${active ? 'in' : 'out'}">${active ? 'Active' : 'Inactive'}</span></td>
                 <td>
-                    <button type="button" class="btn-sm" onclick="openSupplierModal('${escapeHtml(s.id)}')"><i class="fa fa-pen"></i> Edit</button>
+                    <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                        <button type="button" class="btn-sm" onclick="openSupplierModal('${escapeHtml(s.id)}')"><i class="fa fa-pen"></i> Edit</button>
+                        ${isAdmin ? `<button type="button" class="btn-sm danger" onclick="deleteSupplierRecord('${escapeHtml(s.id)}')"><i class="fa fa-trash"></i> Delete</button>` : ''}
+                    </div>
                 </td>
             </tr>
         `;
@@ -1882,6 +1915,7 @@ function renderPurchaseOrdersTable() {
     const tbody = document.getElementById('posPurchaseOrdersTableBody');
     if (!tbody) return;
     const filter = (document.getElementById('poFilterStatus')?.value || 'ALL').toUpperCase();
+    const isAdmin = currentUser && (currentUser.role === 'SUPER_ADMIN' || currentUser.role === 'ADMIN');
 
     const rows = filter === 'ALL'
         ? purchaseOrdersList
@@ -1912,6 +1946,7 @@ function renderPurchaseOrdersTable() {
                         ${['DRAFT', 'ORDERED'].includes(st) ? `<button type="button" class="btn-sm primary" onclick="openPoReceiveModal('${escapeHtml(po.id)}')">Receive</button>` : ''}
                         ${['DRAFT', 'ORDERED'].includes(st) ? `<button type="button" class="btn-sm danger" onclick="changePoStatus('${escapeHtml(po.id)}', 'CANCELLED')">Cancel</button>` : ''}
                         <button type="button" class="btn-sm" onclick="printPoSlipById('${escapeHtml(po.id)}')"><i class="fa fa-print"></i> ${tPos('btn_print')}</button>
+                        ${(isAdmin && ['DRAFT', 'CANCELLED'].includes(st)) ? `<button type="button" class="btn-sm danger" onclick="deletePoRecord('${escapeHtml(po.id)}')"><i class="fa fa-trash"></i> Delete</button>` : ''}
                     </div>
                 </td>
             </tr>
@@ -2173,4 +2208,377 @@ function printPoSlipById(poId) {
         </html>
     `);
     win.document.close();
+}
+
+// ==========================================
+// 11. PHASE 4: ALERTS, P&L REPORTING & DELETE
+// ==========================================
+function getLocalIsoDate(dateObj = new Date()) {
+    return dateObj.toLocaleDateString('en-CA');
+}
+
+// --- A. Delete Supplier & Purchase Order ---
+async function deleteSupplierRecord(supplierId) {
+    const sup = suppliersList.find(s => String(s.id) === String(supplierId));
+    const label = sup ? `${sup.supplier_code || ''} ${sup.name}`.trim() : supplierId;
+    if (!confirm(`Permanently delete supplier "${label}"?\n\nNote: Suppliers linked to Purchase Orders cannot be deleted (deactivate them instead).`)) return;
+
+    const { data, error } = await supabaseClient.rpc('rpc_delete_supplier', {
+        p_supplier_id: String(supplierId)
+    });
+    if (error || !data || !data.success) {
+        alert('Delete supplier blocked: ' + ((data && data.error) ? data.error : (error ? error.message : 'Error')));
+        return;
+    }
+    showPosToast(`Deleted supplier: ${label}`);
+    await loadSuppliersAndPos();
+}
+
+async function deletePoRecord(poId) {
+    const po = purchaseOrdersList.find(p => String(p.id) === String(poId));
+    const label = po ? (po.po_no || po.id) : poId;
+    if (!confirm(`Permanently delete Purchase Order "${label}"?\n\nOnly DRAFT or CANCELLED POs can be deleted.`)) return;
+
+    const { data, error } = await supabaseClient.rpc('rpc_delete_purchase_order', {
+        p_po_id: String(poId)
+    });
+    if (error || !data || !data.success) {
+        alert('Delete PO blocked: ' + ((data && data.error) ? data.error : (error ? error.message : 'Error')));
+        return;
+    }
+    showPosToast(`Deleted PO: ${label}`);
+    await loadSuppliersAndPos();
+}
+
+// --- B. Dashboard Alerts (Low Stock, Expiry, Pending POs) ---
+function computeDashboardAlerts() {
+    const outOfStock = [];
+    const lowStock = [];
+    const expired = [];
+    const expiringSoon = [];
+    const todayMs = new Date().setHours(0, 0, 0, 0);
+    const todayStr = getLocalIsoDate();
+
+    products.forEach(p => {
+        if (p.is_deleted) return;
+        const st = getStockForProduct(p);
+        if (st.status === 'OUT_OF_STOCK') outOfStock.push({ ...p, stock_qty: st.qty });
+        else if (st.status === 'LOW_STOCK') lowStock.push({ ...p, stock_qty: st.qty });
+
+        const expStr = p.exp ? String(p.exp).trim() : '';
+        if (/^\d{4}-\d{2}-\d{2}$/.test(expStr)) {
+            const diffDays = Math.ceil((new Date(expStr + 'T00:00:00').getTime() - todayMs) / 86400000);
+            if (diffDays <= 0) expired.push({ ...p, exp: expStr, diffDays, stock_qty: st.qty });
+            else if (diffDays <= expiryWarnDays2) expiringSoon.push({ ...p, exp: expStr, diffDays, stock_qty: st.qty });
+        }
+    });
+
+    const pendingPos = purchaseOrdersList
+        .filter(po => ['DRAFT', 'ORDERED'].includes(String(po.status || '').toUpperCase()))
+        .map(po => ({
+            ...po,
+            isOverdue: Boolean(po.expected_date && String(po.expected_date) < todayStr)
+        }));
+
+    expiringSoon.sort((a, b) => a.diffDays - b.diffDays);
+    expired.sort((a, b) => a.diffDays - b.diffDays);
+    const total = outOfStock.length + lowStock.length + expired.length + expiringSoon.length + pendingPos.length;
+    const hasCritical = outOfStock.length > 0 || expired.length > 0 || pendingPos.some(p => p.isOverdue);
+
+    return { outOfStock, lowStock, expired, expiringSoon, pendingPos, total, hasCritical };
+}
+
+function renderDashboardAlertsBadge() {
+    const chip = document.getElementById('posAlertsChip');
+    const badge = document.getElementById('posAlertsBadge');
+    if (!chip || !badge) return;
+    const a = computeDashboardAlerts();
+    badge.innerText = a.total;
+    if (a.total === 0) {
+        chip.style.background = '#dcfce7';
+        chip.style.color = '#166534';
+    } else if (a.hasCritical) {
+        chip.style.background = '#fee2e2';
+        chip.style.color = '#991b1b';
+    } else {
+        chip.style.background = '#fef3c7';
+        chip.style.color = '#92400e';
+    }
+}
+
+function openAlertsModal() {
+    const body = document.getElementById('alertsModalBody');
+    const modal = document.getElementById('alertsModal');
+    if (!body || !modal) return;
+    const a = computeDashboardAlerts();
+
+    if (a.total === 0) {
+        body.innerHTML = '<p style="text-align:center; color:#16a34a; font-weight:700; padding:24px;">All clear — no low stock, expiry, or pending PO alerts.</p>';
+        modal.classList.add('open');
+        return;
+    }
+
+    const section = (title, color, count, rowsHtml, actionBtn = '') => {
+        if (count === 0) return '';
+        return `
+            <div style="border:1px solid #e2e8f0; border-left:4px solid ${color}; border-radius:8px; padding:12px; margin-bottom:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <strong style="color:${color};">${title} (${count})</strong>
+                    ${actionBtn}
+                </div>
+                <div style="font-size:13px; max-height:180px; overflow-y:auto;">${rowsHtml}</div>
+            </div>
+        `;
+    };
+
+    const goRestock = `<button type="button" class="btn-sm" onclick="closeAlertsModal(); switchPosTab('restock');">Open Stock-In</button>`;
+    const goPos = `<button type="button" class="btn-sm" onclick="closeAlertsModal(); switchPosTab('suppliers');">Open POs</button>`;
+
+    body.innerHTML =
+        section('Expired Products', '#dc2626', a.expired.length,
+            a.expired.map(p => `<div style="padding:3px 0;"><code>${escapeHtml(p.sku || '-')}</code> ${escapeHtml(p.name)} — <strong>Exp: ${escapeHtml(p.exp)}</strong> (${p.diffDays}d) | Stock: ${p.stock_qty}</div>`).join(''),
+            goRestock) +
+        section(`Expiring Soon (≤ ${expiryWarnDays2}d)`, '#d97706', a.expiringSoon.length,
+            a.expiringSoon.map(p => `<div style="padding:3px 0;"><code>${escapeHtml(p.sku || '-')}</code> ${escapeHtml(p.name)} — <strong style="color:${p.diffDays <= expiryWarnDays1 ? '#ea580c' : '#b45309'};">${p.diffDays}d left (${escapeHtml(p.exp)})</strong> | Stock: ${p.stock_qty}</div>`).join(''),
+            goRestock) +
+        section('Out of Stock', '#dc2626', a.outOfStock.length,
+            a.outOfStock.map(p => `<div style="padding:3px 0;"><code>${escapeHtml(p.sku || '-')}</code> ${escapeHtml(p.name)} — <strong>0 left</strong></div>`).join(''),
+            goRestock) +
+        section(`Low Stock (≤ ${lowThreshold})`, '#ea580c', a.lowStock.length,
+            a.lowStock.map(p => `<div style="padding:3px 0;"><code>${escapeHtml(p.sku || '-')}</code> ${escapeHtml(p.name)} — <strong>${p.stock_qty} left</strong></div>`).join(''),
+            goRestock) +
+        section('Pending Purchase Orders', '#2563eb', a.pendingPos.length,
+            a.pendingPos.map(po => `<div style="padding:3px 0;"><code>${escapeHtml(po.po_no || po.id)}</code> ${escapeHtml(po.supplier_name || '-')} — <strong>${escapeHtml(po.status)}</strong>${po.expected_date ? ` | Exp: ${escapeHtml(po.expected_date)}` : ''}${po.isOverdue ? ' <span style="color:#dc2626;font-weight:800;">[OVERDUE]</span>' : ''}</div>`).join(''),
+            goPos);
+
+    modal.classList.add('open');
+}
+
+function closeAlertsModal() {
+    const modal = document.getElementById('alertsModal');
+    if (modal) modal.classList.remove('open');
+}
+
+// --- C. Profit & P&L + OpEx / CapEx ---
+function initPnlDefaultDates() {
+    const f = document.getElementById('pnlDateFrom');
+    const t = document.getElementById('pnlDateTo');
+    const expDate = document.getElementById('expDateInput');
+    const today = getLocalIsoDate();
+    if (f && !f.value) f.value = today.slice(0, 8) + '01';
+    if (t && !t.value) t.value = today;
+    if (expDate && !expDate.value) expDate.value = today;
+}
+
+function setPnlPreset(preset) {
+    const f = document.getElementById('pnlDateFrom');
+    const t = document.getElementById('pnlDateTo');
+    if (!f || !t) return;
+    const now = new Date();
+    const today = getLocalIsoDate(now);
+    if (preset === 'today') {
+        f.value = today;
+        t.value = today;
+    } else if (preset === '7d') {
+        const start = new Date(now.getTime() - 6 * 86400000);
+        f.value = getLocalIsoDate(start);
+        t.value = today;
+    } else {
+        f.value = today.slice(0, 8) + '01';
+        t.value = today;
+    }
+    loadPnlReport();
+}
+
+async function loadPnlReport() {
+    initPnlDefaultDates();
+    const fromEl = document.getElementById('pnlDateFrom');
+    const toEl = document.getElementById('pnlDateTo');
+    if (!fromEl || !toEl) return;
+    const dateFrom = fromEl.value;
+    const dateTo = toEl.value;
+
+    const [pnlRes, expRes] = await Promise.all([
+        supabaseClient.rpc('rpc_get_pnl_report', { p_date_from: dateFrom, p_date_to: dateTo }),
+        supabaseClient.rpc('rpc_list_expenses', { p_date_from: dateFrom, p_date_to: dateTo })
+    ]);
+
+    if (pnlRes.error || !pnlRes.data || !pnlRes.data.success) {
+        console.error('rpc_get_pnl_report error:', pnlRes.error || pnlRes.data);
+        showPosToast('P&L load failed: ' + ((pnlRes.data && pnlRes.data.error) || (pnlRes.error ? pnlRes.error.message : 'Error')));
+        return;
+    }
+
+    lastPnlData = pnlRes.data;
+    const s = pnlRes.data.summary || {};
+    const fmt = (n) => `${Number(n || 0).toLocaleString()} MMK`;
+    const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.innerText = val;
+    };
+
+    setText('pnlSaleCount', s.sale_count || 0);
+    setText('pnlDiscountVal', fmt(s.total_discount));
+    setText('pnlKpiRevenue', fmt(s.net_revenue));
+    setText('pnlKpiCogs', fmt(s.cogs));
+    setText('pnlUnitsSold', Number(s.units_sold || 0).toLocaleString());
+    setText('pnlKpiGrossProfit', fmt(s.gross_profit));
+    setText('pnlKpiMargin', `${Number(s.gross_margin_pct || 0)}%`);
+    setText('pnlKpiOpex', fmt(s.opex_total));
+    const npEl = document.getElementById('pnlKpiNetProfit');
+    if (npEl) {
+        npEl.innerText = fmt(s.net_operating_profit);
+        npEl.style.color = Number(s.net_operating_profit || 0) >= 0 ? '#16a34a' : '#dc2626';
+    }
+    setText('pnlKpiCapex', fmt(s.capex_total));
+    setText('pnlCashAfterCapex', fmt(s.net_cash_after_capex));
+
+    const missing = Array.isArray(pnlRes.data.missing_cost_skus) ? pnlRes.data.missing_cost_skus : [];
+    const warn = document.getElementById('pnlMissingCostBanner');
+    if (warn) {
+        if (missing.length > 0) {
+            warn.classList.remove('hidden');
+            warn.innerHTML = `<strong>Warning:</strong> ${missing.length} sold SKU(s) have no <code>cost_price</code> set (margin assumes 0 cost): ${escapeHtml(missing.join(', '))}. Set cost via PO receive or Supabase.`;
+        } else {
+            warn.classList.add('hidden');
+        }
+    }
+
+    const pBody = document.getElementById('pnlProductTableBody');
+    if (pBody) {
+        const byProd = Array.isArray(pnlRes.data.by_product) ? pnlRes.data.by_product : [];
+        if (byProd.length === 0) {
+            pBody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#64748b; padding:16px;">No completed sales in this date range.</td></tr>';
+        } else {
+            pBody.innerHTML = byProd.map(r => `
+                <tr style="border-bottom:1px solid #f1f5f9;">
+                    <td style="padding:8px;"><code>${escapeHtml(r.sku)}</code></td>
+                    <td style="padding:8px;">${escapeHtml(r.product_name)}${r.missing_cost ? ' <small style="color:#b45309;">[No Cost]</small>' : ''}</td>
+                    <td style="padding:8px;">${Number(r.qty_sold || 0).toLocaleString()}</td>
+                    <td style="padding:8px;">${fmt(r.gross_sales)}</td>
+                    <td style="padding:8px;">${fmt(r.cogs)}</td>
+                    <td style="padding:8px;"><strong style="color:${Number(r.gross_profit || 0) >= 0 ? '#16a34a' : '#dc2626'};">${fmt(r.gross_profit)}</strong></td>
+                    <td style="padding:8px;"><strong>${Number(r.margin_pct || 0)}%</strong></td>
+                </tr>
+            `).join('');
+        }
+    }
+
+    const eBody = document.getElementById('pnlExpensesTableBody');
+    if (expRes.error || !expRes.data || !expRes.data.success) {
+        lastExpensesList = [];
+        console.error('rpc_list_expenses error:', expRes.error || expRes.data);
+        if (eBody) {
+            eBody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#dc2626; padding:16px;">${escapeHtml((expRes.data && expRes.data.error) || (expRes.error ? expRes.error.message : 'Failed to load expenses.'))}</td></tr>`;
+        }
+    } else {
+        lastExpensesList = Array.isArray(expRes.data.rows) ? expRes.data.rows : [];
+        if (eBody) {
+            if (lastExpensesList.length === 0) {
+                eBody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#64748b; padding:16px;">No OpEx / CapEx entries in this date range.</td></tr>';
+            } else {
+                eBody.innerHTML = lastExpensesList.map(e => `
+                    <tr style="border-bottom:1px solid #f1f5f9;">
+                        <td style="padding:8px;"><small>${escapeHtml(e.expense_date)}</small></td>
+                        <td style="padding:8px;"><span class="stock-badge ${e.entry_type === 'CAPEX' ? 'low' : 'out'}">${escapeHtml(e.entry_type)}</span></td>
+                        <td style="padding:8px;">${escapeHtml(e.category)}</td>
+                        <td style="padding:8px;">${escapeHtml(e.description)}</td>
+                        <td style="padding:8px;"><strong>${fmt(e.amount)}</strong></td>
+                        <td style="padding:8px;"><small>${escapeHtml(e.payment_method || '')} ${escapeHtml(e.reference_no || '')}</small></td>
+                        <td style="padding:8px;">
+                            <button type="button" class="btn-sm danger" onclick="deleteExpenseRecord(${Number(e.id)})">&times;</button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+        }
+    }
+}
+
+async function submitExpenseRecord() {
+    const entryType = document.getElementById('expTypeInput').value;
+    const category = document.getElementById('expCategoryInput').value.trim();
+    const desc = document.getElementById('expDescInput').value.trim();
+    const amount = Number(document.getElementById('expAmountInput').value);
+    const expDate = document.getElementById('expDateInput').value || getLocalIsoDate();
+    const payMethod = document.getElementById('expPayMethodInput').value;
+    const refNo = document.getElementById('expRefInput').value.trim() || null;
+
+    if (!category || !desc || !(amount > 0)) {
+        alert('Please enter category, description, and an amount greater than 0.');
+        return;
+    }
+
+    const btn = document.getElementById('saveExpenseBtn');
+    btn.disabled = true;
+    try {
+        const { data, error } = await supabaseClient.rpc('rpc_save_expense', {
+            p_entry_type: entryType,
+            p_category: category,
+            p_description: desc,
+            p_amount: amount,
+            p_expense_date: expDate,
+            p_payment_method: payMethod,
+            p_reference_no: refNo,
+            p_actor_name: currentUser ? currentUser.display_name : 'Staff'
+        });
+        if (error || !data || !data.success) {
+            alert('Save expense failed: ' + ((data && data.error) ? data.error : (error ? error.message : 'Error')));
+            return;
+        }
+        document.getElementById('expCategoryInput').value = '';
+        document.getElementById('expDescInput').value = '';
+        document.getElementById('expAmountInput').value = '';
+        document.getElementById('expRefInput').value = '';
+        showPosToast(`${entryType} saved: ${amount.toLocaleString()} MMK`);
+        await loadPnlReport();
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function deleteExpenseRecord(id) {
+    if (!confirm('Delete this expense/CapEx record?')) return;
+    const { data, error } = await supabaseClient.rpc('rpc_delete_expense', { p_id: Number(id) });
+    if (error || !data || !data.success) {
+        alert('Delete failed: ' + ((data && data.error) ? data.error : (error ? error.message : 'Error')));
+        return;
+    }
+    showPosToast('Expense entry deleted.');
+    await loadPnlReport();
+}
+
+function exportPnlCsv() {
+    if (!lastPnlData) {
+        alert('Load a P&L report first.');
+        return;
+    }
+    const s = lastPnlData.summary || {};
+    const rows = [
+        ['Ko Soe Love Pets — Profit & P&L Report', `${lastPnlData.date_from} to ${lastPnlData.date_to}`],
+        [],
+        ['SUMMARY METRIC', 'VALUE'],
+        ['Completed Sales', s.sale_count],
+        ['Units Sold', s.units_sold],
+        ['Gross Sales (MMK)', s.gross_sales],
+        ['Discounts (MMK)', s.total_discount],
+        ['Net Revenue (MMK)', s.net_revenue],
+        ['COGS (MMK)', s.cogs],
+        ['Gross Profit (MMK)', s.gross_profit],
+        ['Gross Margin (%)', s.gross_margin_pct],
+        ['Operating Expenses / OpEx (MMK)', s.opex_total],
+        ['Net Operating Profit (MMK)', s.net_operating_profit],
+        ['CapEx (MMK)', s.capex_total],
+        ['Net Cash After CapEx (MMK)', s.net_cash_after_capex],
+        [],
+        ['SKU', 'Product', 'Qty Sold', 'Line Sales (MMK)', 'COGS (MMK)', 'Gross Profit (MMK)', 'Margin (%)']
+    ];
+    (lastPnlData.by_product || []).forEach(r => {
+        rows.push([r.sku, r.product_name, r.qty_sold, r.gross_sales, r.cogs, r.gross_profit, r.margin_pct]);
+    });
+    rows.push([], ['EXPENSE DATE', 'TYPE', 'CATEGORY', 'DESCRIPTION', 'AMOUNT (MMK)', 'PAYMENT METHOD', 'REF']);
+    lastExpensesList.forEach(e => {
+        rows.push([e.expense_date, e.entry_type, e.category, e.description, e.amount, e.payment_method || '', e.reference_no || '']);
+    });
+    downloadCsvFile(`KoSoeLovePets_PnL_${lastPnlData.date_from}_to_${lastPnlData.date_to}.csv`, rows);
 }
