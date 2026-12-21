@@ -2448,11 +2448,11 @@
         display: none !important;
     }
 </style>
-
 <script id="restockFilterScript">
 (function () {
     if (document.getElementById('restockFilterToolbar')) return;
 
+    var FIXED_CATEGORIES = ['Accessories', 'Dogs', 'Cats', 'Fish', 'Bird', 'Hamster', 'Turtle'];
     var isMutatingDom = false;
     var obsTimer = null;
 
@@ -2498,7 +2498,16 @@
         bar.className = 'rf-toolbar';
         bar.innerHTML = [
             '<input type="text" id="rfSearchInput" class="rf-input" placeholder="Search SKU, barcode, or product name...">',
-            '<select id="rfCategorySelect" class="rf-select"><option value="ALL">All Categories</option></select>',
+            '<select id="rfCategorySelect" class="rf-select">',
+            '  <option value="ALL">All Categories</option>',
+            '  <option value="Accessories">Accessories</option>',
+            '  <option value="Dogs">Dogs</option>',
+            '  <option value="Cats">Cats</option>',
+            '  <option value="Fish">Fish</option>',
+            '  <option value="Bird">Bird</option>',
+            '  <option value="Hamster">Hamster</option>',
+            '  <option value="Turtle">Turtle</option>',
+            '</select>',
             '<select id="rfStatusSelect" class="rf-select">',
             '  <option value="ALL">All Stock Status</option>',
             '  <option value="IN_STOCK">In Stock</option>',
@@ -2530,35 +2539,22 @@
             applyFilters();
         });
 
-        populateCategories();
         applyFilters();
         return true;
     }
 
-    function populateCategories() {
-        var sel = document.getElementById('rfCategorySelect');
-        if (!sel) return;
-        var current = sel.value || 'ALL';
-        var catSet = {};
+    function matchesCategory(selected, typeStr, catStr, fullCat) {
+        if (selected === 'ALL') return true;
+        var selLower = selected.toLowerCase();
+        var tLower = typeStr.toLowerCase();
+        var cLower = catStr.toLowerCase();
+        var fullLower = fullCat.toLowerCase();
 
-        getProds().forEach(function (p) {
-            if (!p || p.is_deleted) return;
-            var t = String(p.type || '').trim();
-            var c = String(p.category || '').trim();
-            if (t) catSet[t] = true;
-            if (t && c) catSet[t + ' / ' + c] = true;
-        });
-
-        var keys = Object.keys(catSet).sort();
-        if (keys.length === 0) return;
-
-        var opts = ['<option value="ALL">All Categories</option>'];
-        keys.forEach(function (k) {
-            var esc = k.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-            opts.push('<option value="' + esc + '">' + esc + '</option>');
-        });
-        sel.innerHTML = opts.join('');
-        sel.value = catSet[current] ? current : 'ALL';
+        // Accessories fetches everything bound to Accessories (type OR sub-category)
+        if (selLower === 'accessories') {
+            return tLower === 'accessories' || cLower === 'accessories' || fullLower.indexOf('accessories') !== -1;
+        }
+        return tLower === selLower || fullLower.split('/')[0].trim() === selLower;
     }
 
     function applyFilters() {
@@ -2598,6 +2594,7 @@
             var name = p ? String(p.name || '') : ((tr.cells[1] && tr.cells[1].textContent) || '');
             var barcode = p ? String(p.barcode || '') : '';
             var typeStr = p ? String(p.type || '').trim() : '';
+            var catStr = p ? String(p.category || '').trim() : '';
             var fullCat = (tr.cells[2] && tr.cells[2].textContent) ? tr.cells[2].textContent.trim() : typeStr;
             var stInfo = getStockInfo(p, tr);
 
@@ -2607,7 +2604,7 @@
                 barcode.toLowerCase().indexOf(q) !== -1 ||
                 fullCat.toLowerCase().indexOf(q) !== -1;
 
-            var matchCat = (cat === 'ALL') || (fullCat === cat) || (typeStr === cat);
+            var matchCat = matchesCategory(cat, typeStr, catStr, fullCat);
             var matchStatus = (status === 'ALL') || (stInfo.status === status);
 
             var show = matchSearch && matchCat && matchStatus;
@@ -2644,7 +2641,6 @@
         clearTimeout(obsTimer);
         obsTimer = setTimeout(function () {
             if (!injectToolbar()) return;
-            populateCategories();
             applyFilters();
         }, 80);
     }
