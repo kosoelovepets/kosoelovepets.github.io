@@ -709,5 +709,530 @@
 </div>
  
     <script src="script.js?v=8.8"></script>
+    <style id="ksStorefrontFilterPatch">
+    .ksf-bar {
+        margin: 10px 0 14px;
+        font-family: inherit;
+    }
+    .ksf-top-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+    .ksf-toggle-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 38px;
+        padding: 0 14px;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 10px;
+        background: #fff;
+        color: #0f172a;
+        font-size: 13.5px;
+        font-weight: 800;
+        cursor: pointer;
+    }
+    .ksf-toggle-btn:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .ksf-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 19px;
+        height: 19px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #2563eb;
+        color: #fff;
+        font-size: 11px;
+        font-weight: 800;
+    }
+    .ksf-sort-select {
+        height: 38px;
+        padding: 0 10px;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 10px;
+        background: #fff;
+        color: #0f172a;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .ksf-count {
+        margin-left: auto;
+        font-size: 12.5px;
+        font-weight: 800;
+        color: #64748b;
+    }
+    .ksf-active-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 8px;
+    }
+    .ksf-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border: 1px solid #bfdbfe;
+        border-radius: 999px;
+        background: #eff6ff;
+        color: #1d4ed8;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .ksf-panel {
+        margin-top: 10px;
+        padding: 16px;
+        background: #fff;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 14px;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+    .ksf-panel-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 18px;
+    }
+    .ksf-group-title {
+        font-size: 13.5px;
+        font-weight: 800;
+        color: #0f172a;
+        margin-bottom: 8px;
+        padding-bottom: 4px;
+        border-bottom: 1px solid #f1f5f9;
+    }
+    .ksf-check-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .ksf-check-item {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 5px 7px;
+        border-radius: 8px;
+        font-size: 13.5px;
+        color: #1e293b;
+        cursor: pointer;
+        user-select: none;
+    }
+    .ksf-check-item:hover { background: #f1f5f9; }
+    .ksf-check-item input[type="checkbox"] {
+        width: 17px;
+        height: 17px;
+        accent-color: #2563eb;
+        cursor: pointer;
+    }
+    .ksf-price-inputs {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .ksf-price-inputs input {
+        width: 100%;
+        height: 36px;
+        padding: 0 9px;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 8px;
+        font-size: 13px;
+    }
+    .ksf-preset-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 8px;
+    }
+    .ksf-preset-btn {
+        padding: 4px 9px;
+        border: 1px solid #cbd5e1;
+        border-radius: 999px;
+        background: #f8fafc;
+        color: #334155;
+        font-size: 11.5px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .ksf-preset-btn.active {
+        background: #2563eb;
+        border-color: #2563eb;
+        color: #fff;
+    }
+    .ksf-panel-footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px solid #f1f5f9;
+    }
+    .ksf-reset-btn {
+        height: 36px;
+        padding: 0 14px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #fff;
+        color: #334155;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .ksf-done-btn {
+        height: 36px;
+        padding: 0 16px;
+        border: none;
+        border-radius: 8px;
+        background: #0f172a;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+    }
+</style>
+
+<script id="ksStorefrontFilterScript">
+(function () {
+    if (document.getElementById('ksFilterBar')) return;
+
+    function getLang() {
+        return (typeof currentLang !== 'undefined' && currentLang === 'mm') ? 'mm' : 'en';
+    }
+    function getProds() {
+        return (typeof products !== 'undefined' && Array.isArray(products)) ? products : [];
+    }
+    function getStock(item) {
+        if (typeof getEffectiveProductStock === 'function') return getEffectiveProductStock(item);
+        return { status: 'UNKNOWN', qty: null, known: false };
+    }
+    function getSearchTerm() {
+        var el = document.getElementById('searchInput');
+        return el ? String(el.value || '').toLowerCase().trim() : '';
+    }
+
+    var state = {
+        sort: 'NEWEST',
+        petTypes: {},
+        categories: {},
+        inStockOnly: false,
+        minPrice: '',
+        maxPrice: '',
+        panelOpen: false
+    };
+
+    var PET_TYPES = ['Cats', 'Dogs', 'Accessories', 'Fish', 'Bird', 'Hamster', 'Turtle'];
+    var CATEGORIES = ['Food', 'Snack', 'Medicine', 'Bowls', 'Toys', 'Gear'];
+    var PRICE_PRESETS = [
+        { labelEn: 'Under 5,000', labelMm: '၅,၀၀၀ အောက်', min: '', max: '5000' },
+        { labelEn: '5,000 – 15,000', labelMm: '၅,၀၀၀ – ၁၅,၀၀၀', min: '5000', max: '15000' },
+        { labelEn: '15,000 – 30,000', labelMm: '၁၅,၀၀၀ – ၃၀,၀၀၀', min: '15000', max: '30000' },
+        { labelEn: '30,000+', labelMm: '၃၀,၀၀၀ အထက်', min: '30000', max: '' }
+    ];
+
+    var grid = document.getElementById('productGrid');
+    if (!grid || !grid.parentNode) return;
+
+    var bar = document.createElement('div');
+    bar.id = 'ksFilterBar';
+    bar.className = 'ksf-bar';
+    bar.innerHTML = [
+        '<div class="ksf-top-row">',
+        '  <button type="button" id="ksfToggleBtn" class="ksf-toggle-btn">',
+        '    <i class="fa fa-sliders-h"></i> <span id="ksfToggleText">Filters</span>',
+        '    <span id="ksfActiveBadge" class="ksf-badge" hidden>0</span>',
+        '  </button>',
+        '  <select id="ksfSortSelect" class="ksf-sort-select" aria-label="Sort products">',
+        '    <option value="NEWEST">Sort: Newest First</option>',
+        '    <option value="OLDEST">Sort: Oldest First</option>',
+        '    <option value="PRICE_ASC">Price: Low to High</option>',
+        '    <option value="PRICE_DESC">Price: High to Low</option>',
+        '    <option value="NAME_ASC">Name: A → Z</option>',
+        '  </select>',
+        '  <span id="ksfResultCount" class="ksf-count"></span>',
+        '</div>',
+        '<div id="ksfActiveChips" class="ksf-active-chips"></div>',
+        '<div id="ksfPanel" class="ksf-panel" hidden>',
+        '  <div class="ksf-panel-grid">',
+        '    <div class="ksf-group">',
+        '      <div class="ksf-group-title" id="ksfTitlePet">Pet Type</div>',
+        '      <div class="ksf-check-list" id="ksfPetChecks"></div>',
+        '    </div>',
+        '    <div class="ksf-group">',
+        '      <div class="ksf-group-title" id="ksfTitleCat">Category</div>',
+        '      <div class="ksf-check-list" id="ksfCatChecks"></div>',
+        '    </div>',
+        '    <div class="ksf-group">',
+        '      <div class="ksf-group-title" id="ksfTitleAvail">Availability</div>',
+        '      <label class="ksf-check-item">',
+        '        <input type="checkbox" id="ksfInStockChk">',
+        '        <span id="ksfInStockLabel">In Stock / Low Stock Only</span>',
+        '      </label>',
+        '      <div class="ksf-group-title" style="margin-top:14px;" id="ksfTitleBudget">Budget (MMK)</div>',
+        '      <div class="ksf-price-inputs">',
+        '        <input type="number" id="ksfMinPrice" placeholder="Min" min="0" inputmode="numeric">',
+        '        <span>–</span>',
+        '        <input type="number" id="ksfMaxPrice" placeholder="Max" min="0" inputmode="numeric">',
+        '      </div>',
+        '      <div class="ksf-preset-row" id="ksfPricePresets"></div>',
+        '    </div>',
+        '  </div>',
+        '  <div class="ksf-panel-footer">',
+        '    <button type="button" id="ksfResetBtn" class="ksf-reset-btn">Clear All Filters</button>',
+        '    <button type="button" id="ksfDoneBtn" class="ksf-done-btn">Show Results</button>',
+        '  </div>',
+        '</div>'
+    ].join('\n');
+
+    grid.parentNode.insertBefore(bar, grid);
+
+    function renderCheckboxes() {
+        var petWrap = document.getElementById('ksfPetChecks');
+        var catWrap = document.getElementById('ksfCatChecks');
+        var presetWrap = document.getElementById('ksfPricePresets');
+        var lang = getLang();
+
+        var existingPetMap = {};
+        var existingCatMap = {};
+        PET_TYPES.forEach(function (t) { existingPetMap[t] = true; });
+        CATEGORIES.forEach(function (c) { existingCatMap[c] = true; });
+        getProds().forEach(function (p) {
+            if (!p || p.is_deleted) return;
+            if (p.type) existingPetMap[String(p.type).trim()] = true;
+            if (p.category) existingCatMap[String(p.category).trim()] = true;
+        });
+
+        petWrap.innerHTML = Object.keys(existingPetMap).map(function (t) {
+            var checked = state.petTypes[t] ? 'checked' : '';
+            var esc = t.replace(/"/g, '&quot;');
+            return '<label class="ksf-check-item"><input type="checkbox" data-pet="' + esc + '" ' + checked + '><span>' + t + '</span></label>';
+        }).join('');
+
+        catWrap.innerHTML = Object.keys(existingCatMap).map(function (c) {
+            var checked = state.categories[c] ? 'checked' : '';
+            var esc = c.replace(/"/g, '&quot;');
+            return '<label class="ksf-check-item"><input type="checkbox" data-cat="' + esc + '" ' + checked + '><span>' + c + '</span></label>';
+        }).join('');
+
+        presetWrap.innerHTML = PRICE_PRESETS.map(function (pr, idx) {
+            var active = (String(state.minPrice) === pr.min && String(state.maxPrice) === pr.max) ? 'active' : '';
+            var lbl = (lang === 'mm') ? pr.labelMm : pr.labelEn;
+            return '<button type="button" class="ksf-preset-btn ' + active + '" data-preset="' + idx + '">' + lbl + '</button>';
+        }).join('');
+    }
+
+    function updateLabels() {
+        var mm = getLang() === 'mm';
+        var setTxt = function (id, txt) { var el = document.getElementById(id); if (el) el.textContent = txt; };
+        setTxt('ksfToggleText', mm ? 'စစ်ထုတ်ရန်' : 'Filters');
+        setTxt('ksfTitlePet', mm ? 'တိရစ္ဆာန် အမျိုးအစား' : 'Pet Type');
+        setTxt('ksfTitleCat', mm ? 'ပစ္စည်း အမျိုးအစား' : 'Category');
+        setTxt('ksfTitleAvail', mm ? 'လက်ကျန်အခြေအနေ' : 'Availability');
+        setTxt('ksfInStockLabel', mm ? 'ပစ္စည်းရှိသည်များသာ ပြမည်' : 'In Stock / Low Stock Only');
+        setTxt('ksfTitleBudget', mm ? 'စျေးနှုန်း (MMK)' : 'Budget (MMK)');
+        setTxt('ksfResetBtn', mm ? 'အားလုံးရှင်းမည်' : 'Clear All Filters');
+        setTxt('ksfDoneBtn', mm ? 'ရလဒ်ကြည့်မည်' : 'Show Results');
+
+        var sortSel = document.getElementById('ksfSortSelect');
+        if (sortSel && sortSel.options.length >= 5) {
+            sortSel.options[0].textContent = mm ? 'အသစ်ဆုံး အရင်ပြမည်' : 'Sort: Newest First';
+            sortSel.options[1].textContent = mm ? 'အဟောင်းဆုံး အရင်ပြမည်' : 'Sort: Oldest First';
+            sortSel.options[2].textContent = mm ? 'စျေးနှုန်း: အနည်း → အများ' : 'Price: Low to High';
+            sortSel.options[3].textContent = mm ? 'စျေးနှုန်း: အများ → အနည်း' : 'Price: High to Low';
+            sortSel.options[4].textContent = mm ? 'အမည်: A → Z' : 'Name: A → Z';
+        }
+    }
+
+    function renderActiveChips() {
+        var wrap = document.getElementById('ksfActiveChips');
+        var badge = document.getElementById('ksfActiveBadge');
+        if (!wrap) return;
+        var chips = [];
+        Object.keys(state.petTypes).forEach(function (k) {
+            if (state.petTypes[k]) chips.push({ type: 'pet', val: k, label: k });
+        });
+        Object.keys(state.categories).forEach(function (k) {
+            if (state.categories[k]) chips.push({ type: 'cat', val: k, label: k });
+        });
+        if (state.inStockOnly) {
+            chips.push({ type: 'stock', val: '1', label: getLang() === 'mm' ? 'ပစ္စည်းရှိသည်သာ' : 'In Stock Only' });
+        }
+        if (state.minPrice !== '' || state.maxPrice !== '') {
+            var pTxt = (state.minPrice !== '' ? Number(state.minPrice).toLocaleString() : '0') + ' – ' +
+                       (state.maxPrice !== '' ? Number(state.maxPrice).toLocaleString() : 'Any') + ' MMK';
+            chips.push({ type: 'price', val: '1', label: pTxt });
+        }
+
+        if (badge) {
+            badge.textContent = String(chips.length);
+            badge.hidden = chips.length === 0;
+        }
+        wrap.innerHTML = chips.map(function (ch) {
+            return '<button type="button" class="ksf-chip" data-ctype="' + ch.type + '" data-cval="' + String(ch.val).replace(/"/g, '&quot;') + '">' +
+                ch.label + ' <span>&times;</span></button>';
+        }).join('');
+    }
+
+    function applyCombinedFilters() {
+        if (typeof renderProducts !== 'function') return;
+        var term = getSearchTerm();
+        var selectedPets = Object.keys(state.petTypes).filter(function (k) { return state.petTypes[k]; });
+        var selectedCats = Object.keys(state.categories).filter(function (k) { return state.categories[k]; });
+        var minP = state.minPrice !== '' ? Number(state.minPrice) : null;
+        var maxP = state.maxPrice !== '' ? Number(state.maxPrice) : null;
+
+        var list = getProds().filter(function (p) {
+            if (!p || p.is_deleted === true) return false;
+            if (selectedPets.length > 0 && selectedPets.indexOf(String(p.type || '').trim()) === -1) return false;
+            if (selectedCats.length > 0 && selectedCats.indexOf(String(p.category || '').trim()) === -1) return false;
+            if (state.inStockOnly) {
+                var st = getStock(p);
+                if (st.status === 'OUT_OF_STOCK') return false;
+            }
+            var price = Number(p.price || 0);
+            if (minP !== null && !isNaN(minP) && price < minP) return false;
+            if (maxP !== null && !isNaN(maxP) && price > maxP) return false;
+            if (term) {
+                var hay = ((p.name || '') + ' ' + (p.specs || '') + ' ' + (p.type || '') + ' ' + (p.category || '') + ' ' + (p.sku || '')).toLowerCase();
+                if (hay.indexOf(term) === -1) return false;
+            }
+            return true;
+        });
+
+        list.sort(function (a, b) {
+            if (state.sort === 'OLDEST') return (Number(a.created_at) || Number(a.id) || 0) - (Number(b.created_at) || Number(b.id) || 0);
+            if (state.sort === 'PRICE_ASC') return Number(a.price || 0) - Number(b.price || 0);
+            if (state.sort === 'PRICE_DESC') return Number(b.price || 0) - Number(a.price || 0);
+            if (state.sort === 'NAME_ASC') return String(a.name || '').localeCompare(String(b.name || ''));
+            return (Number(b.created_at) || Number(b.id) || 0) - (Number(a.created_at) || Number(a.id) || 0);
+        });
+
+        if (typeof currentProducts !== 'undefined') currentProducts = list;
+        var countEl = document.getElementById('ksfResultCount');
+        if (countEl) {
+            countEl.textContent = (getLang() === 'mm')
+                ? (list.length + ' မျိုး')
+                : (list.length + (list.length === 1 ? ' item' : ' items'));
+        }
+        renderActiveChips();
+        renderProducts(list);
+    }
+
+    document.getElementById('ksfToggleBtn').addEventListener('click', function () {
+        state.panelOpen = !state.panelOpen;
+        var panel = document.getElementById('ksfPanel');
+        if (panel) panel.hidden = !state.panelOpen;
+        if (state.panelOpen) renderCheckboxes();
+    });
+    document.getElementById('ksfDoneBtn').addEventListener('click', function () {
+        state.panelOpen = false;
+        document.getElementById('ksfPanel').hidden = true;
+    });
+    document.getElementById('ksfSortSelect').addEventListener('change', function (e) {
+        state.sort = e.target.value || 'NEWEST';
+        applyCombinedFilters();
+    });
+    document.getElementById('ksfInStockChk').addEventListener('change', function (e) {
+        state.inStockOnly = Boolean(e.target.checked);
+        applyCombinedFilters();
+    });
+    document.getElementById('ksfMinPrice').addEventListener('input', function (e) {
+        state.minPrice = e.target.value.trim();
+        renderCheckboxes();
+        applyCombinedFilters();
+    });
+    document.getElementById('ksfMaxPrice').addEventListener('input', function (e) {
+        state.maxPrice = e.target.value.trim();
+        renderCheckboxes();
+        applyCombinedFilters();
+    });
+    document.getElementById('ksfPetChecks').addEventListener('change', function (e) {
+        var k = e.target.getAttribute('data-pet');
+        if (!k) return;
+        state.petTypes[k] = Boolean(e.target.checked);
+        applyCombinedFilters();
+    });
+    document.getElementById('ksfCatChecks').addEventListener('change', function (e) {
+        var k = e.target.getAttribute('data-cat');
+        if (!k) return;
+        state.categories[k] = Boolean(e.target.checked);
+        applyCombinedFilters();
+    });
+    document.getElementById('ksfPricePresets').addEventListener('click', function (e) {
+        var btn = e.target.closest('button[data-preset]');
+        if (!btn) return;
+        var pr = PRICE_PRESETS[Number(btn.getAttribute('data-preset'))];
+        if (!pr) return;
+        state.minPrice = pr.min;
+        state.maxPrice = pr.max;
+        document.getElementById('ksfMinPrice').value = pr.min;
+        document.getElementById('ksfMaxPrice').value = pr.max;
+        renderCheckboxes();
+        applyCombinedFilters();
+    });
+    document.getElementById('ksfActiveChips').addEventListener('click', function (e) {
+        var btn = e.target.closest('button[data-ctype]');
+        if (!btn) return;
+        var ct = btn.getAttribute('data-ctype');
+        var cv = btn.getAttribute('data-cval');
+        if (ct === 'pet') delete state.petTypes[cv];
+        else if (ct === 'cat') delete state.categories[cv];
+        else if (ct === 'stock') { state.inStockOnly = false; document.getElementById('ksfInStockChk').checked = false; }
+        else if (ct === 'price') {
+            state.minPrice = ''; state.maxPrice = '';
+            document.getElementById('ksfMinPrice').value = '';
+            document.getElementById('ksfMaxPrice').value = '';
+        }
+        renderCheckboxes();
+        applyCombinedFilters();
+    });
+    document.getElementById('ksfResetBtn').addEventListener('click', function () {
+        state.petTypes = {};
+        state.categories = {};
+        state.inStockOnly = false;
+        state.minPrice = '';
+        state.maxPrice = '';
+        state.sort = 'NEWEST';
+        document.getElementById('ksfInStockChk').checked = false;
+        document.getElementById('ksfMinPrice').value = '';
+        document.getElementById('ksfMaxPrice').value = '';
+        document.getElementById('ksfSortSelect').value = 'NEWEST';
+        var sEl = document.getElementById('searchInput');
+        if (sEl) sEl.value = '';
+        renderCheckboxes();
+        applyCombinedFilters();
+    });
+
+    if (typeof applyCurrentFilter === 'function' && !window.__ksOrigApplyFilter) {
+        window.__ksOrigApplyFilter = applyCurrentFilter;
+        window.applyCurrentFilter = function () {
+            if (typeof activeCategoryFilter !== 'undefined' && activeCategoryFilter) {
+                state.petTypes = {};
+                state.categories = {};
+                if (activeCategoryFilter.type) state.petTypes[activeCategoryFilter.type] = true;
+                if (activeCategoryFilter.category) state.categories[activeCategoryFilter.category] = true;
+                renderCheckboxes();
+            }
+            applyCombinedFilters();
+        };
+    }
+
+    if (typeof switchLanguage === 'function' && !window.__ksOrigSwitchLang) {
+        window.__ksOrigSwitchLang = switchLanguage;
+        window.switchLanguage = function () {
+            window.__ksOrigSwitchLang();
+            updateLabels();
+            renderCheckboxes();
+            applyCombinedFilters();
+        };
+    }
+
+    updateLabels();
+    renderCheckboxes();
+    setTimeout(applyCombinedFilters, 600);
+})();
+</script>
 </body>
 </html>
