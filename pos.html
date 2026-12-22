@@ -2866,21 +2866,23 @@
         var header = document.querySelector('header, .pos-header, .topbar, .nav-header');
         var scope = header || document;
 
-        // 1. Login username -> show defined name only (e.g. "Ko Soe", "Salemm")
-        var userCandidates = scope.querySelectorAll('[id*="user" i], [id*="staff" i], [class*="user" i], [class*="role" i], span, button, div');
-        userCandidates.forEach(function (el) {
-            if (el.children.length > 0 && el.tagName !== 'BUTTON') return;
-            var txt = (el.textContent || '').trim();
-            if (!txt || txt.length > 48) return;
-            if (/^(super\s*admin|admin|manager|cashier|staff)\s*\(/i.test(txt)) {
-                var clean = extractCleanName(txt);
-                if (clean && el.textContent.trim() !== clean) {
-                    el.textContent = clean;
-                    el.setAttribute('title', clean);
-                    el.classList.add('pp-user-pill');
+        // 1. Login username -> keep icon, show only the login name inside ( )
+        var walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, null, false);
+        var node;
+        while ((node = walker.nextNode())) {
+            var raw = (node.nodeValue || '').trim();
+            if (!raw || raw.length > 48) continue;
+            if (/^(super\s*admin|admin|sale|sales|manager|cashier|staff|owner)\s*\([^)]+\)/i.test(raw)) {
+                var clean = extractCleanName(raw);
+                if (clean && raw !== clean) {
+                    node.nodeValue = ' ' + clean;
+                    if (node.parentElement) {
+                        node.parentElement.setAttribute('title', clean);
+                        node.parentElement.classList.add('pp-user-pill');
+                    }
                 }
             }
-        });
+        }
 
         // 2. Storefront -> icon-only button
         var storeBtns = scope.querySelectorAll('a, button');
