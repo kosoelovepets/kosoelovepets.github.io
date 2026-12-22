@@ -2866,40 +2866,45 @@
         var header = document.querySelector('header, .pos-header, .topbar, .nav-header');
         var scope = header || document;
 
-        // 1. Login username -> show exact login account (e.g. "admin", "salemm", "salebk")
-        function getLoginUsername() {
-            var candidates = [
-                window.currentUser,
-                window.posUser,
-                window.currentStaff,
-                window.loggedInUser,
-                window.activeUser
-            ];
-            for (var i = 0; i < candidates.length; i++) {
-                var c = candidates[i];
-                if (c && typeof c === 'object' && c.username) return String(c.username).trim();
-                if (typeof c === 'string' && c.trim()) return c.trim();
-            }
-            var stores = [window.localStorage, window.sessionStorage];
-            for (var s = 0; s < stores.length; s++) {
+       // 1. Capture exact login username from login form & display it in header pill
+        var UI_USER_KEY = 'kosoepets_ui_username';
+
+        function captureLoginUsername() {
+            var uInput = document.querySelector(
+                '#posUsername, #loginUsername, #staffUsername, input[name*="user" i], input[placeholder*="user" i]'
+            );
+            if (uInput && uInput.value && uInput.value.trim()) {
                 try {
-                    for (var k = 0; k < stores[s].length; k++) {
-                        var key = stores[s].key(k) || '';
-                        if (!/(user|staff|auth|login|pos)/i.test(key)) continue;
-                        var val = stores[s].getItem(key);
-                        if (!val) continue;
-                        if (val.charAt(0) === '{') {
-                            var obj = JSON.parse(val);
-                            if (obj && obj.username) return String(obj.username).trim();
-                            if (obj && obj.user && obj.user.username) return String(obj.user.username).trim();
-                        }
-                    }
+                    localStorage.setItem(UI_USER_KEY, uInput.value.trim());
                 } catch (e) {}
             }
-            return '';
         }
 
-        var loginUsername = getLoginUsername();
+        if (!window.__ppLoginHooked) {
+            window.__ppLoginHooked = true;
+            document.addEventListener('submit', captureLoginUsername, true);
+            document.addEventListener('click', function (e) {
+                var btn = e.target.closest('button, a');
+                if (!btn) return;
+                var txt = (btn.textContent || '').trim().toLowerCase();
+                if (btn.id && btn.id.toLowerCase().indexOf('logout') !== -1 || txt === 'logout' || txt === 'log out') {
+                    try { localStorage.removeItem(UI_USER_KEY); } catch (err) {}
+                } else if (txt.indexOf('login') !== -1 || txt.indexOf('sign in') !== -1 || btn.getAttribute('onclick') && btn.getAttribute('onclick').indexOf('posLogin') !== -1) {
+                    captureLoginUsername();
+                }
+            }, true);
+            if (typeof window.posLogin === 'function') {
+                var origPosLogin = window.posLogin;
+                window.posLogin = function () {
+                    captureLoginUsername();
+                    return origPosLogin.apply(this, arguments);
+                };
+            }
+        }
+
+        var loginUsername = '';
+        try { loginUsername = (localStorage.getItem(UI_USER_KEY) || '').trim(); } catch (e) {}
+
         var walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, null, false);
         var node;
         while ((node = walker.nextNode())) {
@@ -2912,7 +2917,6 @@
                     if (node.parentElement) {
                         node.parentElement.setAttribute('title', displayVal);
                         node.parentElement.classList.add('pp-user-pill');
-                        node.parentElement.dataset.ppUserReplaced = '1';
                     }
                 }
             }
