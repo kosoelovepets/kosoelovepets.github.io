@@ -297,6 +297,14 @@
         }
     </style>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- PWA Manifest & Icons (Windows, Android, iOS/iPadOS) -->
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#ff5b84">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="KSLP POS">
+<link rel="apple-touch-icon" href="./icon-192.png">
 </head>
 <body>
 
@@ -3027,6 +3035,13 @@
         obs.observe(document.body, { childList: true, subtree: true, characterData: true });
     }
 })();
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
 </script>
 </body>
 </html>
