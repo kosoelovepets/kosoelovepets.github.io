@@ -2844,6 +2844,10 @@
             min-height: 145px !important;
         }
     }
+/* Hide the alert summary bar until the bell icon is clicked */
+.pp-alert-banner-hidden {
+    display: none !important;
+}
 </style>
 
 <script id="posPolishScript">
@@ -2985,22 +2989,87 @@
             });
         }
 
-        // 4. Alerts -> bell icon + live count badge
+        // 4. Alerts -> bell icon + live total count badge, hide alert bar until clicked
+        function findAlertBanner() {
+            var els = document.querySelectorAll('div, section, aside');
+            for (var i = 0; i < els.length; i++) {
+                var el = els[i];
+                if (el.closest('header, .pos-header, .topbar, .nav-header')) continue;
+                var txt = (el.textContent || '').trim();
+                if (txt.length > 0 && txt.length < 220 && /Alerts?:\s*\d+/i.test(txt) && /Out of Stock|Low Stock|Pending PO/i.test(txt)) {
+                    var parent = el.parentElement;
+                    if (parent && parent.textContent.trim().length < 220 && /View Alerts|Dismiss/i.test(parent.textContent)) {
+                        return parent;
+                    }
+                    return el;
+                }
+            }
+            return null;
+        }
+
+        function parseAlertTotal(bannerEl) {
+            if (!bannerEl) return '';
+            var txt = (bannerEl.textContent || '').replace(/,/g, '');
+            var total = 0;
+            var matched = false;
+            var re = /(\d+)\s*(Out of Stock|Low Stock|Pending PO|Pending|Expiring|Expired|Alerts?)/gi;
+            var m;
+            while ((m = re.exec(txt)) !== null) {
+                total += parseInt(m[1], 10) || 0;
+                matched = true;
+            }
+            return matched ? String(total) : '';
+        }
+
+        var alertBanner = findAlertBanner();
+        if (alertBanner && !alertBanner.dataset.ppBannerManaged) {
+            alertBanner.dataset.ppBannerManaged = '1';
+            alertBanner.classList.add('pp-alert-banner-hidden');
+
+            var dismissBtn = Array.prototype.slice.call(alertBanner.querySelectorAll('button, a')).find(function (b) {
+                return /dismiss/i.test((b.textContent || '').trim());
+            });
+            if (dismissBtn) {
+                dismissBtn.addEventListener('click', function () {
+                    alertBanner.classList.add('pp-alert-banner-hidden');
+                });
+            }
+        }
+
+        var liveAlertCount = parseAlertTotal(alertBanner);
+
         var alertEls = scope.querySelectorAll('button, a');
         alertEls.forEach(function (el) {
             var txt = (el.textContent || '').trim();
-            if (/^alerts?\b/i.test(txt) || (el.id && el.id.toLowerCase().indexOf('alert') !== -1)) {
+            if (/^alerts?\b/i.test(txt) || (el.id && el.id.toLowerCase().indexOf('alert') !== -1) || el.dataset.ppPolished === 'alert') {
                 if (txt.toLowerCase().indexOf('view alert') !== -1) return;
-                var matchNum = txt.match(/\d+/);
-                var count = matchNum ? matchNum[0] : (el.dataset.ppAlertCount || '');
-                if (count) el.dataset.ppAlertCount = count;
+
+                var count = liveAlertCount;
+                if (!count && el.dataset.ppPolished !== 'alert') {
+                    var matchNum = txt.match(/\d+/);
+                    count = matchNum ? matchNum[0] : '';
+                }
+                if (!count) count = el.dataset.ppLastCount || '0';
+
                 if (el.dataset.ppPolished !== 'alert' || el.dataset.ppLastCount !== count) {
-                    el.innerHTML = SVG_BELL + (count ? '<span class="pp-alert-badge">' + count + '</span>' : '');
-                    el.setAttribute('title', count ? ('Alerts (' + count + ')') : 'Alerts');
-                    el.setAttribute('aria-label', count ? ('Alerts ' + count) : 'Alerts');
+                    el.innerHTML = SVG_BELL + '<span class="pp-alert-badge">' + count + '</span>';
+                    el.setAttribute('title', 'Alerts (' + count + ')');
+                    el.setAttribute('aria-label', 'Alerts ' + count);
                     el.classList.add('pp-icon-btn', 'pp-alert-btn');
                     el.dataset.ppPolished = 'alert';
                     el.dataset.ppLastCount = count;
+                }
+
+                if (!el.dataset.ppToggleBound) {
+                    el.dataset.ppToggleBound = '1';
+                    el.addEventListener('click', function (e) {
+                        var banner = findAlertBanner();
+                        if (banner) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            banner.classList.toggle('pp-alert-banner-hidden');
+                        }
+                    }, true);
                 }
             }
         });
