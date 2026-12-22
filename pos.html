@@ -2658,5 +2658,319 @@
     setTimeout(scheduleRefresh, 800);
 })();
 </script>
+<style id="posPolishPatch">
+    /* Prevent horizontal clipping on iPad, Android tablets, and mobile */
+    html, body {
+        max-width: 100%;
+        overflow-x: hidden !important;
+        box-sizing: border-box;
+    }
+    *, *::before, *::after {
+        box-sizing: border-box;
+    }
+
+    /* Compact, aligned top header bar */
+    header, .pos-header, .topbar, .nav-header {
+        max-width: 100vw !important;
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+        padding: 10px 12px !important;
+    }
+
+    /* Icon-only compliance buttons (Storefront, Language, Alerts, Logout) */
+    .pp-icon-btn {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        position: relative !important;
+        width: 38px !important;
+        height: 38px !important;
+        min-width: 38px !important;
+        padding: 0 !important;
+        border-radius: 10px !important;
+        border: 1px solid rgba(255, 255, 255, 0.35) !important;
+        background: rgba(255, 255, 255, 0.18) !important;
+        color: #ffffff !important;
+        cursor: pointer !important;
+        flex-shrink: 0 !important;
+        line-height: 1 !important;
+        transition: background 0.15s ease;
+    }
+    .pp-icon-btn:hover,
+    .pp-icon-btn:active {
+        background: rgba(255, 255, 255, 0.3) !important;
+    }
+
+    /* Alerts button + count badge */
+    .pp-alert-btn {
+        width: auto !important;
+        padding: 0 10px !important;
+        gap: 6px !important;
+    }
+    .pp-alert-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 22px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: #ef4444;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 800;
+        line-height: 1;
+    }
+
+    /* Logout button subtle contrast */
+    .pp-logout-btn {
+        background: rgba(15, 23, 42, 0.28) !important;
+        border-color: rgba(255, 255, 255, 0.3) !important;
+    }
+
+    /* Hide native wide select visually while keeping JS event binding intact */
+    .pp-hidden-select {
+        position: absolute !important;
+        width: 1px !important;
+        height: 1px !important;
+        padding: 0 !important;
+        margin: -1px !important;
+        overflow: hidden !important;
+        clip: rect(0, 0, 0, 0) !important;
+        white-space: nowrap !important;
+        border: 0 !important;
+    }
+
+    /* Clean defined username pill (e.g., "Ko Soe", "Salemm") */
+    .pp-user-pill {
+        display: inline-flex !important;
+        align-items: center !important;
+        max-width: 130px !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+        font-weight: 800 !important;
+        padding: 6px 10px !important;
+        border-radius: 999px !important;
+    }
+
+    /* Fix flat/cropped POS product cards across iPad, tablets & phones */
+    .pos-product-grid,
+    #posProductGrid,
+    .product-grid {
+        display: grid !important;
+        grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)) !important;
+        gap: 12px !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 10px 12px 96px !important;
+    }
+
+    .pos-product-card,
+    .pos-card,
+    .pos-item-card {
+        display: flex !important;
+        flex-direction: column !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        height: 100% !important;
+        overflow: hidden !important;
+        border-radius: 12px !important;
+    }
+
+    .pos-product-card img,
+    .pos-card img,
+    .pos-item-card img {
+        width: 100% !important;
+        height: 135px !important;
+        min-height: 135px !important;
+        max-height: 160px !important;
+        aspect-ratio: 4 / 3 !important;
+        object-fit: contain !important;
+        background: #f8fafc !important;
+        padding: 6px !important;
+        border-radius: 8px !important;
+        display: block !important;
+    }
+
+    /* Keep floating bottom cart bar inside viewport width on iOS & Android */
+    .pos-mobile-cart-bar,
+    .floating-cart-bar,
+    [class*="cart-bar"] {
+        left: 10px !important;
+        right: 10px !important;
+        width: auto !important;
+        max-width: calc(100vw - 20px) !important;
+        padding-bottom: max(10px, env(safe-area-inset-bottom)) !important;
+    }
+
+    /* Mobile phones (Android & iPhone) */
+    @media (max-width: 600px) {
+        .pos-product-grid,
+        #posProductGrid,
+        .product-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 10px !important;
+            padding: 8px 8px 96px !important;
+        }
+        .pos-product-card img,
+        .pos-card img,
+        .pos-item-card img {
+            height: 115px !important;
+            min-height: 115px !important;
+        }
+    }
+
+    /* iPad / Tablet portrait & landscape */
+    @media (min-width: 601px) and (max-width: 1180px) {
+        .pos-product-grid,
+        #posProductGrid,
+        .product-grid {
+            grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)) !important;
+            gap: 12px !important;
+        }
+        .pos-product-card img,
+        .pos-card img,
+        .pos-item-card img {
+            height: 145px !important;
+            min-height: 145px !important;
+        }
+    }
+</style>
+
+<script id="posPolishScript">
+(function () {
+    if (document.getElementById('posPolishApplied')) return;
+    var marker = document.createElement('meta');
+    marker.id = 'posPolishApplied';
+    document.head.appendChild(marker);
+
+    var SVG_STORE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M5 9v10a1 1 0 001 1h12a1 1 0 001-1V9"/><path d="M9 20v-6h6v6"/><path d="M3 9a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0"/></svg>';
+    var SVG_LANG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 010 18 14 14 0 010-18z"/></svg>';
+    var SVG_BELL = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>';
+    var SVG_LOGOUT = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
+
+    function extractCleanName(raw) {
+        var s = String(raw || '').trim();
+        if (!s) return '';
+        var paren = s.match(/\(([^)]+)\)/);
+        if (paren && paren[1]) {
+            s = paren[1].trim();
+        } else {
+            s = s.replace(/^(super\s*admin|admin|manager|cashier|staff|owner)\s*[:\-–—]?\s*/i, '').trim();
+        }
+        return s;
+    }
+
+    function polishHeaderControls() {
+        var header = document.querySelector('header, .pos-header, .topbar, .nav-header');
+        var scope = header || document;
+
+        // 1. Login username -> show defined name only (e.g. "Ko Soe", "Salemm")
+        var userCandidates = scope.querySelectorAll('[id*="user" i], [id*="staff" i], [class*="user" i], [class*="role" i], span, button, div');
+        userCandidates.forEach(function (el) {
+            if (el.children.length > 0 && el.tagName !== 'BUTTON') return;
+            var txt = (el.textContent || '').trim();
+            if (!txt || txt.length > 48) return;
+            if (/^(super\s*admin|admin|manager|cashier|staff)\s*\(/i.test(txt)) {
+                var clean = extractCleanName(txt);
+                if (clean && el.textContent.trim() !== clean) {
+                    el.textContent = clean;
+                    el.setAttribute('title', clean);
+                    el.classList.add('pp-user-pill');
+                }
+            }
+        });
+
+        // 2. Storefront -> icon-only button
+        var storeBtns = scope.querySelectorAll('a, button');
+        storeBtns.forEach(function (el) {
+            if (el.dataset.ppPolished === 'store') return;
+            var txt = (el.textContent || '').trim().toLowerCase();
+            var href = (el.getAttribute('href') || '').toLowerCase();
+            if (txt === 'storefront' || (href.indexOf('index.html') !== -1 && txt.indexOf('store') !== -1)) {
+                el.innerHTML = SVG_STORE;
+                el.setAttribute('title', 'Storefront');
+                el.setAttribute('aria-label', 'Storefront');
+                el.classList.add('pp-icon-btn');
+                el.dataset.ppPolished = 'store';
+            }
+        });
+
+        // 3. Language -> icon-only toggle button synced with #posLangSelect
+        var langSel = document.getElementById('posLangSelect');
+        if (langSel && !document.getElementById('ppLangToggleBtn')) {
+            langSel.classList.add('pp-hidden-select');
+            var langBtn = document.createElement('button');
+            langBtn.type = 'button';
+            langBtn.id = 'ppLangToggleBtn';
+            langBtn.className = 'pp-icon-btn';
+            langBtn.setAttribute('title', 'Switch Language (EN / MM)');
+            langBtn.setAttribute('aria-label', 'Switch Language');
+            langBtn.innerHTML = SVG_LANG;
+            langSel.parentNode.insertBefore(langBtn, langSel);
+
+            langBtn.addEventListener('click', function () {
+                var opts = Array.prototype.slice.call(langSel.options || []);
+                if (opts.length < 2) return;
+                var nextIdx = (langSel.selectedIndex + 1) % opts.length;
+                langSel.selectedIndex = nextIdx;
+                langSel.dispatchEvent(new Event('change', { bubbles: true }));
+                var curText = (opts[nextIdx] && opts[nextIdx].textContent) ? opts[nextIdx].textContent.trim() : 'Language';
+                langBtn.setAttribute('title', 'Language: ' + curText);
+            });
+        }
+
+        // 4. Alerts -> bell icon + live count badge
+        var alertEls = scope.querySelectorAll('button, a');
+        alertEls.forEach(function (el) {
+            var txt = (el.textContent || '').trim();
+            if (/^alerts?\b/i.test(txt) || (el.id && el.id.toLowerCase().indexOf('alert') !== -1)) {
+                if (txt.toLowerCase().indexOf('view alert') !== -1) return;
+                var matchNum = txt.match(/\d+/);
+                var count = matchNum ? matchNum[0] : (el.dataset.ppAlertCount || '');
+                if (count) el.dataset.ppAlertCount = count;
+                if (el.dataset.ppPolished !== 'alert' || el.dataset.ppLastCount !== count) {
+                    el.innerHTML = SVG_BELL + (count ? '<span class="pp-alert-badge">' + count + '</span>' : '');
+                    el.setAttribute('title', count ? ('Alerts (' + count + ')') : 'Alerts');
+                    el.setAttribute('aria-label', count ? ('Alerts ' + count) : 'Alerts');
+                    el.classList.add('pp-icon-btn', 'pp-alert-btn');
+                    el.dataset.ppPolished = 'alert';
+                    el.dataset.ppLastCount = count;
+                }
+            }
+        });
+
+        // 5. Logout -> icon-only button
+        var logoutBtns = scope.querySelectorAll('button, a');
+        logoutBtns.forEach(function (el) {
+            if (el.dataset.ppPolished === 'logout') return;
+            var txt = (el.textContent || '').trim().toLowerCase();
+            if (txt === 'logout' || txt === 'log out' || txt === 'sign out' || (el.id && el.id.toLowerCase().indexOf('logout') !== -1)) {
+                el.innerHTML = SVG_LOGOUT;
+                el.setAttribute('title', 'Logout');
+                el.setAttribute('aria-label', 'Logout');
+                el.classList.add('pp-icon-btn', 'pp-logout-btn');
+                el.dataset.ppPolished = 'logout';
+            }
+        });
+    }
+
+    var timer = null;
+    function schedulePolish() {
+        clearTimeout(timer);
+        timer = setTimeout(polishHeaderControls, 120);
+    }
+
+    polishHeaderControls();
+    setTimeout(polishHeaderControls, 400);
+    setTimeout(polishHeaderControls, 1200);
+
+    if (typeof MutationObserver === 'function') {
+        var obs = new MutationObserver(schedulePolish);
+        obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+    }
+})();
+</script>
 </body>
 </html>
