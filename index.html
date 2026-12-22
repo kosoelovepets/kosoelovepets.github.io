@@ -1355,22 +1355,50 @@
     }
 
     function polishAddProductModal() {
-        var modalContent = document.querySelector('#addProductModal .modal-content, #productModal .modal-content');
-        if (!modalContent) {
-            var headings = document.querySelectorAll('.modal h2, .modal h3, [id*="Modal"] h2, [id*="Modal"] h3');
-            headings.forEach(function (h) {
-                var txt = (h.textContent || '').trim().toLowerCase();
-                if (txt.indexOf('add new product') !== -1 || txt.indexOf('edit product') !== -1) {
-                    modalContent = h.closest('.modal-content, [class*="modal-body"], [class*="modal-box"]');
+    var headings = document.querySelectorAll('h1, h2, h3, h4, .modal-title');
+    headings.forEach(function (h) {
+        var txt = (h.textContent || '').trim().toLowerCase();
+        if (txt.indexOf('add new product') === -1 && txt.indexOf('edit product') === -1) return;
+
+        // Walk up to find the white pop-up box right inside the dark overlay
+        var el = h.parentElement;
+        while (el && el !== document.body) {
+            var style = window.getComputedStyle(el);
+            var isFixedOverlay = style.position === 'fixed' && parseFloat(style.width) >= window.innerWidth * 0.9;
+            if (isFixedOverlay) break;
+
+            var looksLikeCard = (
+                el.classList.contains('modal-content') ||
+                el.classList.contains('modal-box') ||
+                el.classList.contains('modal-dialog') ||
+                style.backgroundColor === 'rgb(255, 255, 255)' ||
+                parseFloat(style.borderRadius) >= 8
+            );
+            if (looksLikeCard) {
+                el.classList.add('ks-wide-modal');
+                // Override any inline max-width / width directly
+                if (window.innerWidth >= 1025) {
+                    el.style.setProperty('width', 'min(920px, 88vw)', 'important');
+                    el.style.setProperty('max-width', '920px', 'important');
+                } else if (window.innerWidth >= 641) {
+                    el.style.setProperty('width', 'min(760px, 92vw)', 'important');
+                    el.style.setProperty('max-width', '760px', 'important');
+                } else {
+                    el.style.removeProperty('width');
+                    el.style.removeProperty('max-width');
                 }
-            });
+                break;
+            }
+            el = el.parentElement;
         }
-        if (modalContent) {
-            modalContent.classList.add('ks-wide-modal');
-            var form = modalContent.querySelector('form');
-            if (form) form.classList.add('ks-wide-form');
-        }
-    }
+    });
+}
+
+// Re-run whenever the modal opens or the screen is resized
+window.addEventListener('resize', polishAddProductModal);
+document.addEventListener('click', function () {
+    setTimeout(polishAddProductModal, 80);
+});
 
     document.getElementById('ksfToggleBtn').addEventListener('click', function () {
         if (!isMobileView()) return;
