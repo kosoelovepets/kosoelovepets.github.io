@@ -1,0 +1,25 @@
+{
+  "name": "Ko Soe Love Pets POS",
+  "short_name": "KSLP POS",
+  "description": "Internal Point of Sale & Inventory Terminal",
+  "start_url": "./pos.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#ff5b84",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
