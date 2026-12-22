@@ -2866,19 +2866,53 @@
         var header = document.querySelector('header, .pos-header, .topbar, .nav-header');
         var scope = header || document;
 
-        // 1. Login username -> keep icon, show only the login name inside ( )
+        // 1. Login username -> show exact login account (e.g. "admin", "salemm", "salebk")
+        function getLoginUsername() {
+            var candidates = [
+                window.currentUser,
+                window.posUser,
+                window.currentStaff,
+                window.loggedInUser,
+                window.activeUser
+            ];
+            for (var i = 0; i < candidates.length; i++) {
+                var c = candidates[i];
+                if (c && typeof c === 'object' && c.username) return String(c.username).trim();
+                if (typeof c === 'string' && c.trim()) return c.trim();
+            }
+            var stores = [window.localStorage, window.sessionStorage];
+            for (var s = 0; s < stores.length; s++) {
+                try {
+                    for (var k = 0; k < stores[s].length; k++) {
+                        var key = stores[s].key(k) || '';
+                        if (!/(user|staff|auth|login|pos)/i.test(key)) continue;
+                        var val = stores[s].getItem(key);
+                        if (!val) continue;
+                        if (val.charAt(0) === '{') {
+                            var obj = JSON.parse(val);
+                            if (obj && obj.username) return String(obj.username).trim();
+                            if (obj && obj.user && obj.user.username) return String(obj.user.username).trim();
+                        }
+                    }
+                } catch (e) {}
+            }
+            return '';
+        }
+
+        var loginUsername = getLoginUsername();
         var walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, null, false);
         var node;
         while ((node = walker.nextNode())) {
             var raw = (node.nodeValue || '').trim();
             if (!raw || raw.length > 48) continue;
             if (/^(super\s*admin|admin|sale|sales|manager|cashier|staff|owner)\s*\([^)]+\)/i.test(raw)) {
-                var clean = extractCleanName(raw);
-                if (clean && raw !== clean) {
-                    node.nodeValue = ' ' + clean;
+                var displayVal = loginUsername || extractCleanName(raw);
+                if (displayVal && raw !== displayVal) {
+                    node.nodeValue = ' ' + displayVal;
                     if (node.parentElement) {
-                        node.parentElement.setAttribute('title', clean);
+                        node.parentElement.setAttribute('title', displayVal);
                         node.parentElement.classList.add('pp-user-pill');
+                        node.parentElement.dataset.ppUserReplaced = '1';
                     }
                 }
             }
