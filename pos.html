@@ -2865,14 +2865,20 @@
     function polishHeaderControls() {
         var header = document.querySelector('header, .pos-header, .topbar, .nav-header');
         var scope = header || document;
-
-       // 1. Capture exact login username from login form & display it in header pill
+        // 1. Capture exact login username (works for admin, salemm, salebk, etc.)
         var UI_USER_KEY = 'kosoepets_ui_username';
 
         function captureLoginUsername() {
             var uInput = document.querySelector(
                 '#posUsername, #loginUsername, #staffUsername, input[name*="user" i], input[placeholder*="user" i]'
             );
+            // Fallback: find the text input right before the password field
+            if (!uInput) {
+                var pw = document.querySelector('input[type="password"]');
+                if (pw && pw.form) {
+                    uInput = pw.form.querySelector('input[type="text"], input:not([type="password"]):not([type="hidden"])');
+                }
+            }
             if (uInput && uInput.value && uInput.value.trim()) {
                 try {
                     localStorage.setItem(UI_USER_KEY, uInput.value.trim());
@@ -2883,13 +2889,20 @@
         if (!window.__ppLoginHooked) {
             window.__ppLoginHooked = true;
             document.addEventListener('submit', captureLoginUsername, true);
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') captureLoginUsername();
+            }, true);
             document.addEventListener('click', function (e) {
                 var btn = e.target.closest('button, a');
                 if (!btn) return;
                 var txt = (btn.textContent || '').trim().toLowerCase();
-                if (btn.id && btn.id.toLowerCase().indexOf('logout') !== -1 || txt === 'logout' || txt === 'log out') {
+                if ((btn.id && btn.id.toLowerCase().indexOf('logout') !== -1) || txt === 'logout' || txt === 'log out') {
                     try { localStorage.removeItem(UI_USER_KEY); } catch (err) {}
-                } else if (txt.indexOf('login') !== -1 || txt.indexOf('sign in') !== -1 || btn.getAttribute('onclick') && btn.getAttribute('onclick').indexOf('posLogin') !== -1) {
+                } else if (
+                    txt.indexOf('login') !== -1 ||
+                    txt.indexOf('sign in') !== -1 ||
+                    (btn.getAttribute('onclick') && btn.getAttribute('onclick').indexOf('posLogin') !== -1)
+                ) {
                     captureLoginUsername();
                 }
             }, true);
@@ -2905,12 +2918,15 @@
         var loginUsername = '';
         try { loginUsername = (localStorage.getItem(UI_USER_KEY) || '').trim(); } catch (e) {}
 
+        var rolePattern = /^(super\s*admin|admin|sale|sales|manager|cashier|staff|owner)\b/i;
         var walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, null, false);
         var node;
         while ((node = walker.nextNode())) {
             var raw = (node.nodeValue || '').trim();
             if (!raw || raw.length > 48) continue;
-            if (/^(super\s*admin|admin|sale|sales|manager|cashier|staff|owner)\s*\([^)]+\)/i.test(raw)) {
+            // Skip buttons/labels that aren't the user badge
+            if (/^sales\s*(&|and|ledger|report|history)/i.test(raw)) continue;
+            if (rolePattern.test(raw)) {
                 var displayVal = loginUsername || extractCleanName(raw);
                 if (displayVal && raw !== displayVal) {
                     node.nodeValue = ' ' + displayVal;
